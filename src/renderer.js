@@ -181,7 +181,9 @@ function drawNightLighting(ctx, project, state, viewport, options) {
   if (base) {
     const edge = project(offsetMeters(state.base.pos, state.base.radius, 0));
     const radius = edge ? Math.hypot(edge.x - base.x, edge.y - base.y) : 60;
-    lights.push({ x: base.x, y: base.y, radius: Math.max(70, radius * 1.9), strength: state.base.generatorOnline ? 1 : .8, warm: true });
+    // Vue immersive (échelle réelle) : halo limité à l'enceinte, sinon toute la place est éclairée.
+    const reach = options.billboards ? radius * 1.15 : Math.max(70, radius * 1.9);
+    lights.push({ x: base.x, y: base.y, radius: reach, strength: (state.base.generatorOnline ? 1 : .8) * (options.billboards ? .75 : 1), warm: true });
   }
   for (const poi of state.pois) {
     if (!poi.outpost) continue;
@@ -198,7 +200,8 @@ function drawNightLighting(ctx, project, state, viewport, options) {
   lctx.setTransform(1, 0, 0, 1, 0, 0);
   lctx.globalCompositeOperation = "source-over";
   lctx.clearRect(0, 0, width, height);
-  lctx.fillStyle = `rgba(2, 6, 12, ${(.48 + wave) * darkness})`;
+  // En vue immersive, le sol vu de près est plus clair : la nuit y est plus profonde.
+  lctx.fillStyle = `rgba(2, 6, 12, ${((options.billboards ? .66 : .48) + wave) * darkness})`;
   lctx.fillRect(0, 0, width, height);
   lctx.globalCompositeOperation = "destination-out";
   for (const light of lights) {

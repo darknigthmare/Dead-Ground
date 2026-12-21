@@ -136,3 +136,74 @@ test("caméra 3D : h = 0 retombe sur le sol, la hauteur monte à l'écran, la ma
   const far = [0, 1, 2, 3].map((row) => m[4 + row] * 0 + m[12 + row]);
   assert.ok(near[2] / near[3] < far[2] / far[3], "le proche est devant le lointain");
 });
+
+test("caméra rapprochée (zoom) : ancre, couverture, inverse, CSS et WebGL concordent", () => {
+  for (const [width, height] of [[1440, 1000], [390, 844]]) {
+    const zoomed = immersiveCamera(width, height, 14);
+    const anchor = groundToScreen(zoomed, zoomed.anchorX, zoomed.anchorY);
+    assert.ok(Math.abs(anchor.x - width / 2) < 1e-9 && Math.abs(anchor.scale - 14) < 1e-9);
+    assert.ok(zoomed.farEdgeY > zoomed.horizonY && zoomed.farEdgeY < zoomed.horizonY + 60, "le sol va presque à l'horizon");
+    const bottomLeft = groundToScreen(zoomed, 0, zoomed.groundHeight);
+    assert.ok(bottomLeft.y >= height && bottomLeft.x <= 0);
+    assert.ok(groundToScreen(zoomed, 0, 0).x <= 0 && groundToScreen(zoomed, zoomed.groundWidth, 0).x >= width);
+    for (const [x, y] of [[width * 0.1, height * 0.9], [width / 2, height / 2]]) {
+      const ground = screenToGround(zoomed, x, y);
+      const back = groundToScreen(zoomed, ground.x, ground.y);
+      assert.ok(Math.abs(back.x - x) < 1e-6 && Math.abs(back.y - y) < 1e-6);
+    }
+    const css = groundMatrixCss(zoomed).slice(9, -1).split(",").map(Number);
+    const m = cameraClipMatrix(zoomed);
+    for (const [gx, gy, h] of [[zoomed.anchorX, zoomed.anchorY, 0], [zoomed.anchorX + 30, zoomed.anchorY - 200, 0], [40, 20, 30]]) {
+      const expected = groundToScreen3(zoomed, gx, gy, h);
+      if (!h) {
+        const w = css[3] * gx + css[7] * gy + css[15];
+        assert.ok(Math.abs((css[0] * gx + css[4] * gy + css[12]) / w - expected.x) < 0.01);
+        assert.ok(Math.abs((css[1] * gx + css[5] * gy + css[13]) / w - expected.y) < 0.01);
+      }
+      const clip = [0, 1, 2, 3].map((row) => m[row] * gx + m[4 + row] * gy + m[8 + row] * h + m[12 + row]);
+      assert.ok(Math.abs(((clip[0] / clip[3]) + 1) / 2 * width - expected.x) < 0.05);
+      assert.ok(Math.abs((1 - clip[1] / clip[3]) / 2 * height - expected.y) < 0.05);
+      assert.ok(Math.abs(clip[2] / clip[3]) < 1, "dans la plage de profondeur");
+    }
+  }
+});
+
+import { immersiveZoomFor } from "../src/perspective.js";
+import { IMMERSIVE_CAMERA_METERS, IMMERSIVE_PIXELS_PER_METER } from "../src/maps/fallback-map.js";
+
+test("échelle 1:1 : la caméra immersive est à la distance voulue et un humain y garde sa taille", () => {
+  const ppm = IMMERSIVE_PIXELS_PER_METER;
+  const near = immersiveCamera(1440, 1000, immersiveZoomFor(1000, ppm, 10));
+  const far = immersiveCamera(1440, 1000, immersiveZoomFor(1000, ppm, 40));
+  const tall = (camera) => camera.screenAnchorY - groundToScreen3(camera, camera.anchorX, camera.anchorY, 1.8 * ppm).y;
+  // Quatre fois plus loin, à peu près quatre fois plus petit (perspective).
+  assert.ok(Math.abs(tall(near) / tall(far) - 4) < 0.5, `${tall(near)} / ${tall(far)}`);
+  assert.ok(tall(near) > 60 && tall(near) < 140, "un survivant de 1,8 m reste lisible à 10 m");
+  // Un mètre au sol et un mètre de haut font la même taille à l'écran (au sinus de l'inclinaison près).
+  const step = groundToScreen(near, near.anchorX + ppm, near.anchorY).x - near.screenAnchorX;
+  assert.ok(Math.abs(tall(near) / 1.8 - step * near.sin) / step < 0.1);
+});
+
+test("molette et pincement rapprochent la caméra immersive, dans ses bornes", () => {
+  const adapter = Object.create(FallbackMapAdapter.prototype);
+  let resized = 0;
+  adapter.resize = () => { resized += 1; };
+  adapter.camera = immersiveCamera(1440, 1000, 10);
+  adapter.cameraMeters = 10;
+  adapter.pixelsPerMeter = IMMERSIVE_PIXELS_PER_METER;
+  adapter.pointers = new Map();
+  adapter.pinch = null;
+  adapter.wheel({ preventDefault() {}, deltaY: 400, clientX: 0, clientY: 0 });
+  assert.ok(adapter.cameraMeters > 10 && resized === 1, "molette vers le bas : on recule");
+  adapter.cameraMeters = 10;
+  adapter.canvas = { setPointerCapture() {}, releasePointerCapture() {} };
+  adapter.pointerDown({ pointerId: 1, clientX: 100, clientY: 500 });
+  adapter.pointerDown({ pointerId: 2, clientX: 200, clientY: 500 });
+  adapter.pointerMove({ pointerId: 2, clientX: 400, clientY: 500 });
+  assert.ok(Math.abs(adapter.cameraMeters - 10 / 3) < 1e-9 || adapter.cameraMeters === IMMERSIVE_CAMERA_METERS.min);
+  adapter.pointerMove({ pointerId: 2, clientX: 101, clientY: 500 });
+  assert.equal(adapter.cameraMeters, IMMERSIVE_CAMERA_METERS.max);
+  adapter.pointerUp({ pointerId: 2 });
+  adapter.pointerUp({ pointerId: 1 });
+  assert.equal(adapter.pinch, null);
+});

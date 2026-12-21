@@ -19,6 +19,7 @@ export const NOMINATIM_SEARCH_URL = "https://nominatim.openstreetmap.org/search"
 export const OVERPASS_URLS = Object.freeze([
   "https://overpass-api.de/api/interpreter",
   "https://overpass.private.coffee/api/interpreter",
+  "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
   "https://overpass.kumi.systems/api/interpreter"
 ]);
 

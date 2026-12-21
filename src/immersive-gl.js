@@ -12,12 +12,15 @@ attribute vec3 aPos;
 attribute vec2 aUv;
 attribute float aShade;
 uniform mat4 uCam;
+uniform mat3 uDetailMat;
 varying vec2 vUv;
+varying vec2 vDetail;
 varying float vShade;
 varying float vW;
 void main() {
   gl_Position = uCam * vec4(aPos, 1.0);
   vUv = aUv;
+  vDetail = (uDetailMat * vec3(aPos.xy, 1.0)).xy;
   vShade = aShade;
   vW = gl_Position.w;
 }`;
@@ -25,13 +28,20 @@ void main() {
 const TERRAIN_FS = `
 precision mediump float;
 uniform sampler2D uTex;
+uniform sampler2D uDetail;
+uniform float uDetailOn;
 uniform vec3 uFog;
 uniform vec2 uFogRange;
 varying vec2 vUv;
+varying vec2 vDetail;
 varying float vShade;
 varying float vW;
 void main() {
   vec4 color = texture2D(uTex, vUv);
+  // Sol fin autour du survivant, fondu vers le sol général sur ses bords.
+  float edge = min(min(vDetail.x, vDetail.y), min(1.0 - vDetail.x, 1.0 - vDetail.y));
+  float detail = uDetailOn * smoothstep(0.0, 0.1, edge);
+  if (detail > 0.0) color = mix(color, texture2D(uDetail, vDetail), detail);
   color.rgb *= vShade;
   float fog = clamp((vW - uFogRange.x) / (uFogRange.y - uFogRange.x), 0.0, 1.0);
   gl_FragColor = vec4(mix(color.rgb, uFog, fog * 0.85), 1.0);
@@ -62,42 +72,67 @@ uniform vec3 uLight;
 uniform float uNight;
 uniform vec3 uFog;
 uniform vec2 uFogRange;
+uniform float uPxPerMeter;
+uniform vec3 uPlayer;
 varying vec3 vNormal;
 varying vec2 vFacade;
 varying float vTone;
 varying float vW;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 void main() {
-  vec3 concrete = vec3(0.47, 0.46, 0.42);
-  vec3 brick = vec3(0.45, 0.33, 0.27);
-  vec3 plaster = vec3(0.56, 0.53, 0.46);
+  vec3 concrete = vec3(0.50, 0.49, 0.45);
+  vec3 brick = vec3(0.50, 0.36, 0.29);
+  vec3 plaster = vec3(0.66, 0.58, 0.47);
   vec3 base = vTone < 0.45 ? concrete : vTone < 0.75 ? plaster : brick;
-  base *= 0.82 + fract(vTone * 7.31) * 0.22;
+  base *= 0.84 + fract(vTone * 7.31) * 0.22;
   vec3 color;
   float glow = 0.0;
   if (vFacade.y < 0.0) {
     // Toit : plus sombre, taché.
-    color = base * 0.62 * (0.85 + hash(floor(gl_FragCoord.xy / 6.0)) * 0.15);
+    color = base * 0.6 * (0.86 + hash(floor(gl_FragCoord.xy / 6.0)) * 0.14);
   } else {
-    // Façade : étages de 3,1 m, travées de 3,4 m, fenêtres sombres.
+    // Façade : étages de 3,1 m, travées de 3,4 m ; le motif se fond au loin
+    // (moins de quelques pixels par travée) pour éviter le moiré.
     vec2 cell = vec2(vFacade.x / 3.4, vFacade.y / 3.1);
     vec2 f = fract(cell);
-    bool window = vFacade.y > 0.9 && f.x > 0.24 && f.x < 0.76 && f.y > 0.3 && f.y < 0.78;
-    color = base;
-    if (window) {
-      float h = hash(floor(cell) + vec2(vTone * 91.0, vTone * 17.0));
-      color = h < 0.18 ? vec3(0.05, 0.05, 0.05) : vec3(0.16, 0.18, 0.19);
-      // La nuit, quelques fenêtres de survivants restent éclairées.
-      if (h > 0.94) glow = uNight;
+    float detail = smoothstep(3.5, 9.0, 3.4 * uPxPerMeter / max(vW, 0.01));
+    float h = hash(floor(cell) + vec2(vTone * 91.0, vTone * 17.0));
+    // Crasse qui remonte du sol et bandeau à chaque étage.
+    vec3 wall = base * (0.8 + 0.2 * smoothstep(0.0, 6.0, vFacade.y));
+    wall *= 1.0 - 0.12 * step(f.y, 0.06) * detail;
+    vec3 pattern = wall;
+    if (vFacade.y < 3.1) {
+      // Rez-de-chaussée : vitrines ou rideaux métalliques.
+      bool shop = f.x > 0.12 && f.x < 0.88 && f.y > 0.06 && f.y < 0.78;
+      if (shop) pattern = h < 0.5 ? vec3(0.34, 0.35, 0.36) * (0.85 + 0.15 * step(0.5, fract(f.y * 14.0))) : vec3(0.08, 0.1, 0.11);
+    } else {
+      bool window = f.x > 0.3 && f.x < 0.7 && f.y > 0.26 && f.y < 0.8;
+      bool sill = f.x > 0.27 && f.x < 0.73 && f.y > 0.2 && f.y <= 0.26;
+      if (sill) pattern = wall * 1.18;
+      if (window) {
+        if (h < 0.3) {
+          // Volets fermés, à lames.
+          vec3 shutter = h < 0.1 ? vec3(0.32, 0.38, 0.3) : h < 0.2 ? vec3(0.42, 0.33, 0.24) : vec3(0.36, 0.4, 0.43);
+          pattern = shutter * (0.82 + 0.18 * step(0.5, fract(f.y * 16.0)));
+        } else {
+          // Vitre sombre qui reflète un peu le ciel vers le haut.
+          pattern = mix(vec3(0.07, 0.08, 0.09), vec3(0.3, 0.36, 0.42), smoothstep(0.26, 0.8, f.y) * 0.6);
+          if (h > 0.93) glow = uNight;
+        }
+      }
     }
+    color = mix(wall * 0.9, pattern, detail);
+    glow *= detail;
   }
-  float light = 0.48 + 0.52 * max(dot(normalize(vNormal), normalize(uLight)), 0.0);
+  float light = 0.5 + 0.5 * max(dot(normalize(vNormal), normalize(uLight)), 0.0);
   color *= light * (1.0 - uNight * 0.72);
   color += glow * vec3(1.0, 0.72, 0.36);
   float fog = clamp((vW - uFogRange.x) / (uFogRange.y - uFogRange.x), 0.0, 1.0);
   color = mix(color, uFog, fog * 0.9);
-  // Les bâtiments plus proches que le survivant s'effacent pour le laisser voir.
-  float alpha = mix(0.32, 1.0, smoothstep(0.78, 1.02, vW));
+  // Les murs devant le survivant s'effacent autour de lui, et ceux collés à la caméra partout.
+  float around = 1.0 - smoothstep(uPlayer.z * 0.65, uPlayer.z, length(gl_FragCoord.xy - uPlayer.xy));
+  float before = 1.0 - smoothstep(0.95, 1.0, vW);
+  float alpha = min(1.0 - 0.72 * around * before, mix(0.22, 1.0, smoothstep(0.3, 0.6, vW)));
   gl_FragColor = vec4(color * alpha, alpha);
 }`;
 
@@ -162,7 +197,7 @@ function hexToVec(color) {
 }
 
 export const TERRAIN_COLUMNS = 56;
-export const TERRAIN_ROWS = 40;
+export const TERRAIN_ROWS = 64;
 
 /**
  * Grille du sol : positions (gx, gy, h), UV dans le canvas du sol et ombrage
@@ -177,7 +212,7 @@ export function terrainGrid(width, height, heightAt, light) {
   const rows = TERRAIN_ROWS;
   const heights = new Float32Array((cols + 1) * (rows + 1));
   const ys = [];
-  for (let row = 0; row <= rows; row += 1) ys.push(height * (row / rows) ** 1.35);
+  for (let row = 0; row <= rows; row += 1) ys.push(height * (row / rows));
   for (let row = 0; row <= rows; row += 1) {
     for (let col = 0; col <= cols; col += 1) heights[row * (cols + 1) + col] = heightAt((col / cols) * width, ys[row]);
   }
@@ -225,6 +260,10 @@ export class ImmersiveGL {
     this.buildings = compile(gl, BUILDING_VS, BUILDING_FS);
     this.sprites = compile(gl, SPRITE_VS, SPRITE_FS);
     this.groundTexture = gl.createTexture();
+    this.detailTexture = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, this.detailTexture);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+    this.clampLinear();
     this.terrainBuffer = gl.createBuffer();
     this.terrainCount = 0;
     this.terrainKey = "";
@@ -286,6 +325,8 @@ export class ImmersiveGL {
    *   terrainKey: string, terrainGrid: () => Float32Array,
    *   buildingKey: string, buildingMesh: () => Float32Array, model: Float32Array,
    *   light: number[], night: number, fog: string, figures: any[],
+   *   pixelsPerMeter?: number, player?: number[] | null,
+   *   detail?: { canvas: HTMLCanvasElement, matrix: Float32Array } | null,
    *   frameOf: (figure: any) => { image: any, sx: number, sy: number, sw: number, sh: number } | null
    * }} scene
    */
@@ -307,7 +348,8 @@ export class ImmersiveGL {
     const cam = cameraClipMatrix(camera);
     const fog = hexToVec(scene.fog);
     // Brume du milieu du champ jusqu'au bord lointain du sol (w = 1 au survivant).
-    const fogRange = [1 + camera.anchorY * camera.k * 0.45, 1 + camera.anchorY * camera.k];
+    const farW = camera.farW ?? 1 + camera.anchorY * camera.k;
+    const fogRange = [1 + (farW - 1) * 0.4, farW];
 
     // Sol drapé.
     gl.bindTexture(gl.TEXTURE_2D, this.groundTexture);
@@ -330,6 +372,16 @@ export class ImmersiveGL {
     gl.uniform3fv(this.terrain.uniforms.uFog, fog);
     gl.uniform2fv(this.terrain.uniforms.uFogRange, fogRange);
     gl.uniform1i(this.terrain.uniforms.uTex, 0);
+    gl.uniform1i(this.terrain.uniforms.uDetail, 1);
+    gl.uniform1f(this.terrain.uniforms.uDetailOn, scene.detail ? 1 : 0);
+    gl.uniformMatrix3fv(this.terrain.uniforms.uDetailMat, false, scene.detail?.matrix ?? new Float32Array(9));
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, this.detailTexture);
+    if (scene.detail) {
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, scene.detail.canvas);
+      this.clampLinear();
+    }
+    gl.activeTexture(gl.TEXTURE0);
     gl.drawArrays(gl.TRIANGLES, 0, this.terrainCount);
     this.unbind(this.terrain);
 
@@ -353,6 +405,8 @@ export class ImmersiveGL {
       gl.uniform1f(this.buildings.uniforms.uNight, scene.night);
       gl.uniform3fv(this.buildings.uniforms.uFog, fog);
       gl.uniform2fv(this.buildings.uniforms.uFogRange, fogRange);
+      gl.uniform3fv(this.buildings.uniforms.uPlayer, scene.player ?? [-1e4, -1e4, 1]);
+      gl.uniform1f(this.buildings.uniforms.uPxPerMeter, (scene.pixelsPerMeter ?? 1) * (camera.zoom ?? 1));
       gl.drawArrays(gl.TRIANGLES, 0, this.buildingCount);
       this.unbind(this.buildings);
     }

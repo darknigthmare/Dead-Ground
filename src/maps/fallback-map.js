@@ -9,7 +9,21 @@ import { drawImmersiveScene, figureFrame, skyColors } from "../immersive.js";
 import { ImmersiveGL, terrainGrid } from "../immersive-gl.js";
 import { buildingMesh } from "../buildings.js";
 import { nightDarkness } from "../renderer.js";
-import { groundMatrixCss, immersiveCamera, screenToGround } from "../perspective.js";
+import { groundMatrixCss, groundToScreen3, immersiveCamera, immersiveZoomFor, screenToGround } from "../perspective.js";
+
+/** Vue immersive : résolution du sol (tuiles OSM 18-19) et caméra à 1:1. */
+export const IMMERSIVE_PIXELS_PER_METER = 3.6;
+export const IMMERSIVE_CAMERA_METERS = Object.freeze({ initial: 10, min: 4, max: 140 });
+/** Les marqueurs 2D (icônes, épaves, effets) sont dessinés à ~10 px par mètre au zoom 17. */
+const OVERLAY_UNITS_PER_METER = 10;
+/** Taille réelle debout (m) ; les cases d'image ont ~11 % de marge au-dessus. */
+const FIGURE_METERS = Object.freeze({
+  player: 1.8, walker: 1.75, runner: 1.75, screamer: 1.75, spitter: 1.8, armored: 2.05, brute: 2.4, alpha: 2.7
+});
+const FIGURE_FILL = 0.89;
+/** Sol fin autour du survivant (relief WebGL) : 1024 px à 14 px/m ≈ 73 m de côté. */
+const DETAIL_SIZE = 1024;
+const DETAIL_PIXELS_PER_METER = 14;
 
 // Taille réelle couverte par une répétition de texture, en mètres.
 const TEXTURE_METERS = Object.freeze({ ground: 48, asphalt: 14, roof: 22, tiles: 9, rubble: 30 });
@@ -45,8 +59,16 @@ export class FallbackMapAdapter {
     /** @type {Map<string, CanvasPattern>} */
     this.patterns = new Map();
     this.pixelsPerMeter = 1.05;
+    /** Échelle de la vue carte, mise de côté pendant la vue immersive. */
+    this.flatPixelsPerMeter = null;
+    /** Distance caméra–survivant de la vue immersive (m), molette pour la changer. */
+    /** @type {number} */
+    this.cameraMeters = IMMERSIVE_CAMERA_METERS.initial;
     this.dragging = false;
     this.dragMoved = false;
+    /** Doigts posés (pincement) et pincement en cours. */
+    this.pointers = new Map();
+    this.pinch = null;
     this.pointerStart = null;
     this.centerStart = null;
     this.destroyed = false;
@@ -155,7 +177,10 @@ export class FallbackMapAdapter {
   panTo(position, zoom) {
     this.center = { ...position };
     if (Number.isFinite(zoom)) {
-      this.pixelsPerMeter = Math.max(0.45, Math.min(2.8, (zoom - 14) * 0.34));
+      const scale = Math.max(0.45, Math.min(2.8, (zoom - 14) * 0.34));
+      // En vue immersive, l'échelle est fixe : celle de la carte est retenue pour le retour.
+      if (this.flatPixelsPerMeter !== null) this.flatPixelsPerMeter = scale;
+      else this.pixelsPerMeter = scale;
     }
   }
 
@@ -180,7 +205,15 @@ export class FallbackMapAdapter {
     const width = Math.max(1, Math.round(rect.width));
     const height = Math.max(1, Math.round(rect.height));
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const camera = this.immersive && this.mode === "game" ? immersiveCamera(width, height) : null;
+    const immersive = this.immersive && this.mode === "game";
+    if (immersive && this.flatPixelsPerMeter === null) {
+      this.flatPixelsPerMeter = this.pixelsPerMeter;
+      this.pixelsPerMeter = IMMERSIVE_PIXELS_PER_METER;
+    } else if (!immersive && this.flatPixelsPerMeter !== null) {
+      this.pixelsPerMeter = this.flatPixelsPerMeter;
+      this.flatPixelsPerMeter = null;
+    }
+    const camera = immersive ? immersiveCamera(width, height, immersiveZoomFor(height, this.pixelsPerMeter, this.cameraMeters)) : null;
     this.camera = camera;
     this.upright.hidden = !camera;
     if (!camera) {
@@ -317,24 +350,19 @@ export class FallbackMapAdapter {
     if (needleElement && needleElement.style.transform !== needle) needleElement.style.transform = needle;
     /** @type {Array<any>} */
     const billboards = [];
+    // La couche tactique est dessinée à l'échelle réelle : ses tailles en pixels
+    // (icônes, épaves, effets) sont ramenées en mètres, ses distances restent exactes.
+    const unit = this.pixelsPerMeter / OVERLAY_UNITS_PER_METER;
     this.withGroundView(() => {
       this.ctx.setTransform(1, 0, 0, 1, 0, 0);
       this.drawTerrain();
-      drawGameOverlay(
-        this.ctx,
-        (position) => this.project(position),
-        this.snapshot,
-        { width: this.width, height: this.height },
-        {
-          zoom: 14 + this.pixelsPerMeter / 0.34,
-          clear: false,
-          reducedMotion: this.reducedMotion,
-          animationTimeMs: this.animationTimeMs,
-          billboards,
-          bearing: this.bearing
-        }
-      );
+      this.drawOverlay(billboards);
     });
+    for (const figure of billboards) {
+      figure.x *= unit;
+      figure.y *= unit;
+      figure.height = ((FIGURE_METERS[figure.figure] ?? 1.8) * this.pixelsPerMeter) / FIGURE_FILL;
+    }
     const dpr = this.uprightDpr || 1;
     const sceneOptions = {
       reducedMotion: this.reducedMotion,
@@ -347,11 +375,36 @@ export class FallbackMapAdapter {
     this.front.hidden = !drawn3d;
     this.canvas.classList.toggle("is-draped", drawn3d);
     this.uprightCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    drawImmersiveScene(this.uprightCtx, camera, billboards, this.snapshot, { ...sceneOptions, layer: drawn3d ? "sky" : undefined });
+    const realCity = drawn3d && (this.buildingSet()?.list?.length ?? 0) > 0;
+    drawImmersiveScene(this.uprightCtx, camera, billboards, this.snapshot, { ...sceneOptions, skyline: !realCity, layer: drawn3d ? "sky" : undefined });
     if (drawn3d) {
       this.frontCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
       drawImmersiveScene(this.frontCtx, camera, billboards, this.snapshot, { ...sceneOptions, layer: "front" });
     }
+  }
+
+  /** Couche tactique de la vue immersive, ramenée à l'échelle réelle. */
+  drawOverlay(billboards) {
+    const unit = this.pixelsPerMeter / OVERLAY_UNITS_PER_METER;
+    this.ctx.setTransform(unit, 0, 0, unit, 0, 0);
+    drawGameOverlay(
+      this.ctx,
+      (position) => {
+        const point = this.project(position);
+        return { x: point.x / unit, y: point.y / unit };
+      },
+      this.snapshot,
+      { width: this.width / unit, height: this.height / unit },
+      {
+        zoom: 17,
+        clear: false,
+        reducedMotion: this.reducedMotion,
+        animationTimeMs: this.animationTimeMs,
+        billboards,
+        bearing: this.bearing
+      }
+    );
+    this.ctx.setTransform(1, 0, 0, 1, 0, 0);
   }
 
   /** Altitude réelle (m) d'un point, ou null : le terrain de secours est plat. */
@@ -432,6 +485,68 @@ export class FallbackMapAdapter {
     return true;
   }
 
+  /**
+   * Sol fin (tuiles et couche tactique) centré sur le survivant, nord en haut,
+   * et matrice pixel du sol → coordonnées de texture de ce sol fin.
+   */
+  drawDetail() {
+    if (!this.detailCanvas) {
+      this.detailCanvas = document.createElement("canvas");
+      this.detailCanvas.width = DETAIL_SIZE;
+      this.detailCanvas.height = DETAIL_SIZE;
+      this.detailCtx = this.detailCanvas.getContext("2d");
+    }
+    if (!this.detailCtx) return null;
+    // Repère du sol (tourné) → mètres autour du survivant → texture.
+    const player = this.center;
+    const matrix = this.withGroundView(() => {
+      const anchor = { x: this.camera.anchorX, y: this.camera.anchorY };
+      const uv = (gx, gy) => {
+        const local = localMeters(player, this.unproject(gx, gy));
+        return { x: 0.5 + (local.x * DETAIL_PIXELS_PER_METER) / DETAIL_SIZE, y: 0.5 - (local.y * DETAIL_PIXELS_PER_METER) / DETAIL_SIZE };
+      };
+      return { o: uv(anchor.x, anchor.y), ex: uv(anchor.x + 100, anchor.y), ey: uv(anchor.x, anchor.y + 100), anchor };
+    });
+    const saved = { ctx: this.ctx, width: this.width, height: this.height, dpr: this.dpr, ppm: this.pixelsPerMeter, bearing: this.bearing };
+    try {
+      this.ctx = this.detailCtx;
+      this.width = DETAIL_SIZE;
+      this.height = DETAIL_SIZE;
+      this.dpr = 1;
+      this.pixelsPerMeter = DETAIL_PIXELS_PER_METER;
+      this.bearing = 0;
+      this.ctx.setTransform(1, 0, 0, 1, 0, 0);
+      this.drawProceduralTerrain();
+      this.drawOverlay([]);
+    } finally {
+      this.ctx = saved.ctx;
+      this.width = saved.width;
+      this.height = saved.height;
+      this.dpr = saved.dpr;
+      this.pixelsPerMeter = saved.ppm;
+      this.bearing = saved.bearing;
+    }
+    const { o, ex, ey, anchor } = matrix;
+    const a = (ex.x - o.x) / 100;
+    const b = (ex.y - o.y) / 100;
+    const c = (ey.x - o.x) / 100;
+    const d = (ey.y - o.y) / 100;
+    return {
+      canvas: this.detailCanvas,
+      matrix: new Float32Array([a, b, 0, c, d, 0, o.x - a * anchor.x - c * anchor.y, o.y - b * anchor.x - d * anchor.y, 1])
+    };
+  }
+
+  /** Survivant à l'écran, en pixels du tampon WebGL : centre et rayon de découpe des murs. */
+  playerDisc(billboards, camera, dpr) {
+    const player = billboards.find((figure) => figure.player);
+    if (!player) return null;
+    const screen = groundToScreen3(camera, player.x, player.y, (player.h ?? 0) + player.height * 0.5);
+    if (!screen) return null;
+    const radius = Math.max(48, player.height * screen.scale * 1.1);
+    return [screen.x * dpr, (camera.height - screen.y) * dpr, radius * dpr];
+  }
+
   render3d(scene, buildings, reference, billboards, camera, dpr, darkness, sky, sun, state, sceneOptions, elevationVersion) {
     const ppm = this.pixelsPerMeter;
     this.gl3d.render({
@@ -449,6 +564,9 @@ export class FallbackMapAdapter {
       night: darkness,
       fog: sky.horizon,
       figures: billboards,
+      detail: this.drawDetail(),
+      pixelsPerMeter: ppm,
+      player: this.playerDisc(billboards, camera, dpr),
       frameOf: (figure) => figureFrame(figure, state, sceneOptions)
     });
   }
@@ -665,7 +783,22 @@ export class FallbackMapAdapter {
     ctx.fillRect(0, 0, width, height);
   }
 
+  /** Écart entre deux doigts posés, ou null. */
+  pinchSpan() {
+    const points = [...this.pointers.values()];
+    return points.length === 2 ? Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y) : null;
+  }
+
   pointerDown(event) {
+    this.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    const span = this.pinchSpan();
+    if (span) {
+      // Deux doigts : pincer zoome la carte ou rapproche la caméra immersive.
+      this.pinch = { span, meters: this.cameraMeters, ppm: this.pixelsPerMeter };
+      this.dragging = false;
+      this.dragMoved = true;
+      return;
+    }
     this.canvas.setPointerCapture(event.pointerId);
     this.dragging = true;
     this.dragMoved = false;
@@ -674,6 +807,21 @@ export class FallbackMapAdapter {
   }
 
   pointerMove(event) {
+    if (this.pointers.has(event.pointerId)) this.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    const span = this.pinch ? this.pinchSpan() : null;
+    if (span && this.pinch) {
+      const ratio = span / Math.max(1, this.pinch.span);
+      if (this.camera) {
+        const meters = Math.max(IMMERSIVE_CAMERA_METERS.min, Math.min(IMMERSIVE_CAMERA_METERS.max, this.pinch.meters / ratio));
+        if (Math.abs(meters / this.cameraMeters - 1) > 0.02) {
+          this.cameraMeters = meters;
+          this.resize();
+        }
+      } else {
+        this.pixelsPerMeter = Math.max(0.38, Math.min(2.8, this.pinch.ppm * ratio));
+      }
+      return;
+    }
     if (!this.dragging || !this.pointerStart || !this.centerStart) return;
     if (Math.hypot(event.clientX - this.pointerStart.x, event.clientY - this.pointerStart.y) > 4) this.dragMoved = true;
     // Déplacement mesuré au sol : exact aussi sur le plan incliné.
@@ -690,6 +838,11 @@ export class FallbackMapAdapter {
   }
 
   pointerUp(event) {
+    this.pointers.delete(event.pointerId);
+    if (this.pinch) {
+      if (this.pointers.size === 0) this.pinch = null;
+      return;
+    }
     if (!this.dragging) return;
     this.dragging = false;
     try {
@@ -703,6 +856,13 @@ export class FallbackMapAdapter {
 
   wheel(event) {
     event.preventDefault();
+    if (this.camera) {
+      // Vue immersive : la molette rapproche ou éloigne la caméra du survivant.
+      const meters = this.cameraMeters * Math.exp(event.deltaY * 0.0015);
+      this.cameraMeters = Math.max(IMMERSIVE_CAMERA_METERS.min, Math.min(IMMERSIVE_CAMERA_METERS.max, meters));
+      this.resize();
+      return;
+    }
     const before = this.screenToLatLng(event.clientX, event.clientY);
     const factor = Math.exp(-event.deltaY * 0.0012);
     this.pixelsPerMeter = Math.max(0.38, Math.min(2.8, this.pixelsPerMeter * factor));

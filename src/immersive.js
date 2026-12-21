@@ -142,7 +142,8 @@ function drawSky(ctx, camera, state, options) {
   fog.addColorStop(0, colors.horizon.replace("rgb", "rgba").replace(")", ",0)"));
   fog.addColorStop(0.45, colors.horizon);
   fog.addColorStop(1, colors.horizon.replace("rgb", "rgba").replace(")", ",0)"));
-  if (skyline) {
+  // Avec les vrais bâtiments en 3D, la silhouette peinte n'a plus lieu d'être.
+  if (skyline && options.skyline !== false) {
     const height = Math.max(40, camera.height * 0.12);
     const width = skyline.width * (height / skyline.height);
     const scroll = (options.parallaxX ?? 0) * 0.4 + turn;
@@ -284,7 +285,7 @@ function drawFigures(ctx, camera, figures, state, options, marksOnly = false) {
  * @param {ReturnType<import("./perspective.js").immersiveCamera>} camera
  * @param {Array<any>} figures
  * @param {any} state
- * @param {{ reducedMotion?: boolean, animationTimeMs?: number, parallaxX?: number, bearing?: number, layer?: "sky" | "front" }} options
+ * @param {{ reducedMotion?: boolean, animationTimeMs?: number, parallaxX?: number, bearing?: number, skyline?: boolean, layer?: "sky" | "front" }} options
  */
 export function drawImmersiveScene(ctx, camera, figures, state, options = {}) {
   ctx.clearRect(0, 0, camera.width, camera.height);
