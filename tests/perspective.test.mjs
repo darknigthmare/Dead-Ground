@@ -237,3 +237,18 @@ test("balises : couleur selon l'état, nom affiché de près ou sur sélection",
   assert.ok(pinStyle({ nest: true, distance: 50 }).pulse);
   assert.equal(pinStyle({ kind: "base", distance: 400 }).label, true);
 });
+
+test("vue du sol réentrante : un appel imbriqué (altitude des balises) ne décale pas deux fois", () => {
+  const center = { lat: 45.75, lng: 4.85 };
+  const adapter = Object.create(FallbackMapAdapter.prototype);
+  adapter.camera = immersiveCamera(1440, 1000);
+  adapter.width = adapter.camera.groundWidth;
+  adapter.height = adapter.camera.groundHeight;
+  adapter.pixelsPerMeter = 1.5;
+  adapter.center = center;
+  adapter.bearing = 0;
+  const outer = adapter.withGroundView(() => ({ center: adapter.center, inner: adapter.withGroundView(() => adapter.center) }));
+  assert.deepEqual(outer.inner, outer.center);
+  assert.notDeepEqual(outer.center, center);
+  assert.deepEqual(adapter.center, center);
+});

@@ -9,7 +9,7 @@ import { artImage, TEXTURE_ART, TREE_ART } from "../art.js";
 import { drawImmersiveScene, figureFrame, PIN_POLE_METERS, skyColors } from "../immersive.js";
 import { ImmersiveGL, terrainGrid } from "../immersive-gl.js";
 import { buildingMesh } from "../buildings.js";
-import { baseKey, baseParts, vehicleKey, vehicleParts } from "../base3d.js";
+import { baseKey, baseParts, outpostParts, vehicleKey, vehicleParts } from "../base3d.js";
 import { nightDarkness } from "../renderer.js";
 import { groundMatrixCss, groundToScreen3, immersiveCamera, immersiveZoomFor, screenToGround, screenToRelief } from "../perspective.js";
 
@@ -271,13 +271,16 @@ export class FallbackMapAdapter {
 
   /** Centre de rendu : en vue immersive, décalé vers le nord pour ancrer le survivant bas à l'écran. */
   withGroundView(callback) {
-    if (!this.camera) return callback();
+    // Réentrant : un appel imbriqué (altitude du relief depuis les balises) ne décale pas deux fois.
+    if (!this.camera || this.inGroundView) return callback();
     const saved = this.center;
     this.center = latLngFromLocalMeters(saved, 0, (this.camera.anchorY - this.height / 2) / this.pixelsPerMeter);
+    this.inGroundView = true;
     try {
       return callback();
     } finally {
       this.center = saved;
+      this.inGroundView = false;
     }
   }
 
@@ -622,9 +625,9 @@ export class FallbackMapAdapter {
       dpr,
       terrainKey: [this.center.lat, this.center.lng, ppm, this.width, this.height, this.bearing.toFixed(4), elevationVersion].join("|"),
       terrainGrid: scene.terrainGrid,
-      buildingKey: `${buildings?.version ?? 0}|${meshOrigin.lat},${meshOrigin.lng}|${baseKey(state.base)}|${elevationVersion}`,
+      buildingKey: `${buildings?.version ?? 0}|${meshOrigin.lat},${meshOrigin.lng}|${baseKey(state.base)}|${state.pois.filter((poi) => poi.outpost).map((poi) => poi.id).join(",")}|${elevationVersion}`,
       buildingMesh: () => buildingMesh(
-        [...(buildings?.list ?? []), ...baseParts(state.base, meshOrigin)],
+        [...(buildings?.list ?? []), ...baseParts(state.base, meshOrigin), ...outpostParts(state.pois, meshOrigin)],
         (x, y) => this.elevationAt(latLngFromLocalMeters(meshOrigin, x, y)) ?? reference
       ),
       vehicleKey: `${vehicleKey(state)}|${meshOrigin.lat},${meshOrigin.lng}|${elevationVersion}`,

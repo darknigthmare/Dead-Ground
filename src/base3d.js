@@ -96,6 +96,14 @@ export function baseParts(base, origin) {
     }
   }
 
+  // Potager : trois bacs surélevés en bois sur la parcelle peinte au sol.
+  if (level("garden") > 0) {
+    const slot = BASE_STRUCTURE_SLOTS.garden;
+    const gx = bx + Math.cos(slot.angle) * radius * slot.distance;
+    const gy = by - Math.sin(slot.angle) * radius * slot.distance;
+    for (let row = -1; row <= 1; row += 1) parts.push(box(-30 - row, gx, gy + row * 1.9, 3.2, 1.1, 0.55, 0, WOOD));
+  }
+
   for (const [id, shape] of Object.entries(SHELTERS)) {
     if (level(id) <= 0) continue;
     const slot = BASE_STRUCTURE_SLOTS[id];
@@ -106,12 +114,35 @@ export function baseParts(base, origin) {
   return parts;
 }
 
+/**
+ * Avant-postes : barricade basse de planches (rayon 7 m, 1,4 m), ouverte au sud.
+ * @param {Array<{ id: string, pos: { lat: number, lng: number }, outpost?: unknown }>} pois
+ * @param {{ lat: number, lng: number }} origin
+ */
+export function outpostParts(pois, origin) {
+  const parts = [];
+  const radius = 7;
+  const count = 14;
+  for (const poi of pois ?? []) {
+    if (!poi?.outpost || !poi.pos) continue;
+    const { x, y } = localMeters(origin, poi.pos);
+    for (let index = 0; index < count; index += 1) {
+      const angle = ((index + 0.5) / count) * Math.PI * 2;
+      // Passage au sud (une planche retirée).
+      if (Math.abs(Math.atan2(Math.sin(angle + Math.PI / 2), Math.cos(angle + Math.PI / 2))) < Math.PI / count + 0.01) continue;
+      const span = ((Math.PI * 2 * radius) / count) + 0.1;
+      parts.push(box(-300 - parts.length, x + Math.cos(angle) * radius, y + Math.sin(angle) * radius, span, 0.3, 1.3 + hash(index) * 0.25, angle + Math.PI / 2, WOOD));
+    }
+  }
+  return parts;
+}
+
 /** Clé de cache du maillage de la base : change quand ce qui est visible change. */
 export function baseKey(base) {
   if (!base?.pos) return "none";
   const s = base.structures ?? {};
   const health = base.wallMaxHealth > 0 ? Math.round((10 * (base.wallHealth ?? 0)) / base.wallMaxHealth) : 10;
-  return [base.pos.lat, base.pos.lng, base.radius, s.wall, s.watchtower, ...Object.keys(SHELTERS).map((id) => s[id]), health].join(",");
+  return [base.pos.lat, base.pos.lng, base.radius, s.wall, s.watchtower, s.garden, ...Object.keys(SHELTERS).map((id) => s[id]), health].join(",");
 }
 
 export const PAINT = -3;

@@ -646,7 +646,15 @@ function drawPois(ctx, project, state, visible, options) {
 
     if (propArt) {
       drawPoiArt(ctx, propArt, poi, radius, hasNest, hasSignal, poi.vehicleWreck && !state.vehicle?.discovered);
-      if (poi.outpost) {
+      if (poi.outpost && options.billboards) {
+        // Vue immersive : sentinelle debout, alliée, devant la barricade.
+        const now = options.reducedMotion ? 0 : animationNow(options);
+        options.billboards.push({
+          id: `sentinel-${poi.id}`, figure: "guard", x: point.x - radius * 0.55, y: point.y + radius * 0.35, height: radius,
+          moving: false, fast: false, heading: viewHeading(Math.sin(now / 2600 + point.x) * 1.4), hurt: false,
+          boss: false, front: true, health: null, ally: true
+        });
+      } else if (poi.outpost) {
         // Sentinelle de l'avant-poste qui balaie lentement l'horizon.
         const now = options.reducedMotion ? 0 : animationNow(options);
         ctx.save();

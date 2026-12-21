@@ -68,3 +68,16 @@ test("fourgon 3D : garé une fois réparé, sous le survivant quand il conduit, 
   assert.notEqual(vehicleKey({ vehicle: { repaired: true, active: true, pos, heading: 0 }, player }), vehicleKey({ vehicle: { repaired: true, active: false, pos, heading: 0 }, player }));
   assert.ok(signedArea(parked[2].footprint) > 0);
 });
+
+test("avant-postes 3D : barricade de planches à 7 m, ouverte au sud ; potager en bacs", async () => {
+  const { outpostParts } = await import("../src/base3d.js");
+  assert.deepEqual(outpostParts([{ id: "a", pos }], pos), []);
+  const planks = outpostParts([{ id: "a", pos, outpost: true }, { id: "b", pos: { lat: pos.lat + 0.001, lng: pos.lng }, outpost: true }], pos);
+  assert.equal(planks.length, 26);
+  const first = planks.slice(0, 13);
+  assert.ok(first.every((plank) => Math.abs(Math.hypot(plank.center.x, plank.center.y) - 7) < 0.01 && plank.tone === WOOD));
+  assert.ok(first.every((plank) => Math.hypot(plank.center.x, plank.center.y + 7) > 1), "passage au sud");
+  const garden = baseParts(base({ structures: { garden: 1 } }), pos).filter((part) => part.id <= -29 && part.id >= -31);
+  assert.equal(garden.length, 3);
+  assert.notEqual(baseKey(base({ structures: { garden: 1 } })), baseKey(base()));
+});
