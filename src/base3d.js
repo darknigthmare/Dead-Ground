@@ -7,6 +7,7 @@
  * (−1 bois, −2 tôle) dans le nuanceur.
  */
 import { localMeters } from "./geo.js";
+import { insidePolygon } from "./ground.js";
 import { BASE_3D_STRUCTURES, BASE_STRUCTURE_SLOTS } from "./renderer.js";
 
 export const WOOD = -1;
@@ -187,4 +188,50 @@ export function vehicleParts(state, origin) {
 export function vehicleKey(state) {
   const parts = vehicleParts(state, { lat: 0, lng: 0 });
   return parts.length ? `${parts[0].center.x.toFixed(2)},${parts[0].center.y.toFixed(2)},${Number(state.vehicle.heading ?? 0).toFixed(3)}` : "none";
+}
+
+export const RUST = -5;
+export const CHAR = -6;
+export const CONCRETE = -7;
+export const CANVAS = -8;
+
+/** Boîte orientée posée sur une hauteur de base (m). */
+function raised(id, x, y, length, width, base, top, angle, tone) {
+  const piece = box(id, x, y, length, width, top, angle, tone);
+  piece.base = base;
+  return piece;
+}
+
+/**
+ * Décor de rue en volumes : épaves (rouillées ou calcinées), barrières de
+ * béton, tentes. Les débris restent peints au sol, les arbres morts sont des
+ * figurines. Un décor tombé dans un bâtiment réel est retiré.
+ * @param {Array<{ kind: string, x: number, y: number, rotation: number }>} decors mètres dans le repère du maillage
+ * @param {Array<{ footprint: { x: number, y: number }[] }>} [buildings]
+ */
+export function decorParts(decors, buildings = []) {
+  const boxes = buildings.map((building) => {
+    const xs = building.footprint.map((point) => point.x);
+    const ys = building.footprint.map((point) => point.y);
+    return { ring: building.footprint, minX: Math.min(...xs), maxX: Math.max(...xs), minY: Math.min(...ys), maxY: Math.max(...ys) };
+  });
+  const blocked = (x, y) => boxes.some((b) => x >= b.minX && x <= b.maxX && y >= b.minY && y <= b.maxY && insidePolygon(x, y, b.ring));
+  const parts = [];
+  for (const decor of decors) {
+    if (decor.kind === "debris" || decor.kind === "dead-tree" || blocked(decor.x, decor.y)) continue;
+    const angle = decor.rotation;
+    const ux = Math.cos(angle);
+    const uy = Math.sin(angle);
+    const id = -1000 - parts.length;
+    if (decor.kind === "car-wreck" || decor.kind === "burnt-car") {
+      const tone = decor.kind === "car-wreck" ? RUST : CHAR;
+      parts.push(raised(id, decor.x, decor.y, 4.3, 1.8, 0.2, 0.95, angle, tone));
+      parts.push(raised(id - 1, decor.x - ux * 0.25, decor.y - uy * 0.25, 2.2, 1.6, 0.95, 1.42, angle, tone));
+    } else if (decor.kind === "barricade") {
+      for (const step of [-2.1, 0, 2.1]) parts.push(raised(id, decor.x + ux * step, decor.y + uy * step, 2, 0.6, 0, 0.9, angle, CONCRETE));
+    } else if (decor.kind === "tent") {
+      parts.push(raised(id, decor.x, decor.y, 2.6, 2, 0, 1.3, angle, CANVAS));
+    }
+  }
+  return parts;
 }

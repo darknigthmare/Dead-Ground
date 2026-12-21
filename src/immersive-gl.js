@@ -124,7 +124,18 @@ void main() {
     color = mix(wall * 0.9, pattern, detail);
     glow *= detail;
   }
-  if (vTone < -2.5) {
+  if (vTone < -4.5) {
+    // Décor de rue : épave rouillée, épave calcinée, barrière de béton, toile de tente.
+    glow = 0.0;
+    float rough = hash(floor(vFacade * 3.0) + vec2(vTone * 13.0, 0.0));
+    if (vTone > -5.5) color = mix(vec3(0.42, 0.3, 0.2), vec3(0.3, 0.32, 0.3), step(0.6, rough));
+    else if (vTone > -6.5) color = vec3(0.11, 0.1, 0.09) * (0.8 + 0.4 * rough);
+    else if (vTone > -7.5) color = vec3(0.56, 0.55, 0.5) * (0.85 + 0.15 * rough);
+    else color = vec3(0.34, 0.39, 0.27) * (0.85 + 0.15 * rough);
+    // Vitres brisées des épaves (cabine) et toits plus sombres.
+    if (vTone > -6.5 && vFacade.y > 1.0) color = mix(color, vec3(0.05, 0.06, 0.07), 0.75);
+    if (vFacade.y < 0.0) color *= 0.8;
+  } else if (vTone < -2.5) {
     // Fourgon : peinture kaki salie, bandeau de vitres sombres, pneus noirs.
     glow = 0.0;
     if (vTone < -3.5) color = vec3(0.07, 0.07, 0.07);

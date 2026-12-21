@@ -39,3 +39,40 @@ export function decorAt(seed, cx, cy) {
     rotation: (((h >>> 19) & 0xff) / 255) * Math.PI * 2
   };
 }
+
+/**
+ * Zones sans décor : la base (et ses abords) et chaque lieu, en mètres autour de la base.
+ * @param {{ base: { pos: { lat: number, lng: number }, radius?: number }, pois: Array<{ pos: { lat: number, lng: number } }> }} state
+ * @param {(origin: any, point: any) => { x: number, y: number }} toLocal
+ */
+export function decorZones(state, toLocal) {
+  return [
+    { pos: { x: 0, y: 0 }, radius: (state.base.radius ?? 40) + 25 },
+    ...state.pois.map((poi) => ({ pos: toLocal(state.base.pos, poi.pos), radius: 38 }))
+  ];
+}
+
+/** Le décor tombe-t-il hors des zones réservées ? */
+export function decorClear(decor, zones) {
+  return !zones.some((zone) => Math.hypot(zone.pos.x - decor.x, zone.pos.y - decor.y) < zone.radius);
+}
+
+/**
+ * Décors dans un disque (mètres autour de la base), hors zones réservées.
+ * @param {number} seed
+ * @param {{ x: number, y: number }} center
+ * @param {number} radius
+ * @param {ReturnType<typeof decorZones>} zones
+ */
+export function decorInDisk(seed, center, radius, zones) {
+  const found = [];
+  const min = (value) => Math.floor((value - radius) / DECOR_CELL_METERS);
+  const max = (value) => Math.floor((value + radius) / DECOR_CELL_METERS);
+  for (let cx = min(center.x); cx <= max(center.x); cx += 1) {
+    for (let cy = min(center.y); cy <= max(center.y); cy += 1) {
+      const decor = decorAt(seed, cx, cy);
+      if (decor && Math.hypot(decor.x - center.x, decor.y - center.y) <= radius && decorClear(decor, zones)) found.push(decor);
+    }
+  }
+  return found;
+}

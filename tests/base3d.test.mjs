@@ -81,3 +81,34 @@ test("avant-postes 3D : barricade de planches à 7 m, ouverte au sud ; potager e
   assert.equal(garden.length, 3);
   assert.notEqual(baseKey(base({ structures: { garden: 1 } })), baseKey(base()));
 });
+
+test("décor de rue 3D : épaves, barrières et tentes debout, débris et arbres morts exclus, rien dans un bâtiment", async () => {
+  const { decorParts, RUST, CHAR, CONCRETE, CANVAS } = await import("../src/base3d.js");
+  const decors = [
+    { kind: "car-wreck", x: 0, y: 0, rotation: 0 },
+    { kind: "burnt-car", x: 20, y: 0, rotation: 1 },
+    { kind: "barricade", x: 40, y: 0, rotation: 0 },
+    { kind: "tent", x: 60, y: 0, rotation: 0 },
+    { kind: "debris", x: 80, y: 0, rotation: 0 },
+    { kind: "dead-tree", x: 100, y: 0, rotation: 0 },
+    { kind: "car-wreck", x: 200, y: 200, rotation: 0 }
+  ];
+  const house = { footprint: [{ x: 190, y: 190 }, { x: 210, y: 190 }, { x: 210, y: 210 }, { x: 190, y: 210 }] };
+  const parts = decorParts(decors, [house]);
+  const count = (tone) => parts.filter((part) => part.tone === tone).length;
+  assert.deepEqual([count(RUST), count(CHAR), count(CONCRETE), count(CANVAS)], [2, 2, 3, 1]);
+  assert.ok(parts.every((part) => signedArea(part.footprint) > 0 && part.height > part.base));
+  assert.ok(parts.every((part) => part.center.x < 150), "l'épave dans le bâtiment est retirée");
+});
+
+test("décor dans un disque : déterministe, hors base et hors lieux", async () => {
+  const { decorInDisk, decorZones } = await import("../src/decor.js");
+  const { localMeters } = await import("../src/geo.js");
+  const state = { base: { pos, radius: 34 }, pois: [{ pos: { lat: pos.lat + 0.002, lng: pos.lng } }] };
+  const zones = decorZones(state, localMeters);
+  const found = decorInDisk(77, { x: 0, y: 0 }, 500, zones);
+  assert.ok(found.length > 10);
+  assert.deepEqual(found, decorInDisk(77, { x: 0, y: 0 }, 500, zones));
+  const poi = localMeters(pos, state.pois[0].pos);
+  assert.ok(found.every((decor) => Math.hypot(decor.x, decor.y) <= 500 && Math.hypot(decor.x, decor.y) >= 59 && Math.hypot(decor.x - poi.x, decor.y - poi.y) >= 38));
+});

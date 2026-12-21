@@ -9,7 +9,8 @@ import { artImage, TEXTURE_ART, TREE_ART } from "../art.js";
 import { drawImmersiveScene, figureFrame, PIN_POLE_METERS, skyColors } from "../immersive.js";
 import { ImmersiveGL, terrainGrid } from "../immersive-gl.js";
 import { buildingMesh } from "../buildings.js";
-import { baseKey, baseParts, outpostParts, vehicleKey, vehicleParts } from "../base3d.js";
+import { baseKey, baseParts, decorParts, outpostParts, vehicleKey, vehicleParts } from "../base3d.js";
+import { decorInDisk, decorZones } from "../decor.js";
 import { nightDarkness } from "../renderer.js";
 import { groundMatrixCss, groundToScreen3, immersiveCamera, immersiveZoomFor, screenToGround, screenToRelief } from "../perspective.js";
 
@@ -23,6 +24,8 @@ const FIGURE_METERS = Object.freeze({
   player: 1.8, guard: 1.78, medic: 1.72, worker: 1.76, walker: 1.75, runner: 1.75, screamer: 1.75, spitter: 1.8, armored: 2.05, brute: 2.4, alpha: 2.7
 });
 const FIGURE_FILL = 0.89;
+/** Rayon (m) du décor de rue construit en volumes autour de l'origine du maillage. */
+const DECOR_MESH_RADIUS = 600;
 /** Sol fin autour du survivant (relief WebGL) : 1024 px à 14 px/m ≈ 73 m de côté. */
 const DETAIL_SIZE = 1024;
 const DETAIL_PIXELS_PER_METER = 14;
@@ -478,6 +481,28 @@ export class FallbackMapAdapter {
     return [];
   }
 
+  /**
+   * Décor de rue (déterministe autour de la base) dans un disque autour d'un
+   * point, en mètres dans le repère de ce point.
+   */
+  streetDecor(state, origin, radius) {
+    if (!state.base?.pos) return [];
+    const shift = localMeters(origin, state.base.pos);
+    return decorInDisk(state.seed ?? 0, localMeters(state.base.pos, origin), radius, decorZones(state, localMeters))
+      .map((decor) => ({ ...decor, x: decor.x + shift.x, y: decor.y + shift.y }));
+  }
+
+  /** Arbres morts du décor, debout comme les vrais arbres (vue du sol en cours). */
+  deadTrees(state) {
+    const ppm = this.pixelsPerMeter;
+    return this.streetDecor(state, this.center, 260)
+      .filter((decor) => decor.kind === "dead-tree")
+      .map((decor, index) => {
+        const point = this.project(latLngFromLocalMeters(this.center, decor.x, decor.y));
+        return { tree: "bare", id: index, x: point.x, y: point.y, height: (decor.meters * ppm) / 0.98 };
+      });
+  }
+
   /** Bâtiments réels chargés : le terrain de secours n'en a pas. */
   buildingSet() {
     return null;
@@ -521,7 +546,7 @@ export class FallbackMapAdapter {
     const sun = [-0.45, -0.55, 0.7];
     const scene = this.withGroundView(() => {
       // Décor debout du sol réel (arbres) : dessiné en 3D seulement, sans marques.
-      const decor = this.groundFigures();
+      const decor = [...this.groundFigures(), ...this.deadTrees(state)];
       for (const figure of [...billboards, ...decor]) figure.h = heightAt(this.unproject(figure.x, figure.y));
       const lightGround = this.rotateAboutAnchor(sun[0], -sun[1], -this.bearing);
       const anchor = this.rotateAboutAnchor(0, 0, -this.bearing);
@@ -625,9 +650,14 @@ export class FallbackMapAdapter {
       dpr,
       terrainKey: [this.center.lat, this.center.lng, ppm, this.width, this.height, this.bearing.toFixed(4), elevationVersion].join("|"),
       terrainGrid: scene.terrainGrid,
-      buildingKey: `${buildings?.version ?? 0}|${meshOrigin.lat},${meshOrigin.lng}|${baseKey(state.base)}|${state.pois.filter((poi) => poi.outpost).map((poi) => poi.id).join(",")}|${elevationVersion}`,
+      buildingKey: `${buildings?.version ?? 0}|${meshOrigin.lat},${meshOrigin.lng}|${baseKey(state.base)}|${state.seed ?? 0},${state.pois.length}|${state.pois.filter((poi) => poi.outpost).map((poi) => poi.id).join(",")}|${elevationVersion}`,
       buildingMesh: () => buildingMesh(
-        [...(buildings?.list ?? []), ...baseParts(state.base, meshOrigin), ...outpostParts(state.pois, meshOrigin)],
+        [
+          ...(buildings?.list ?? []),
+          ...baseParts(state.base, meshOrigin),
+          ...outpostParts(state.pois, meshOrigin),
+          ...decorParts(this.streetDecor(state, meshOrigin, DECOR_MESH_RADIUS), buildings?.list)
+        ],
         (x, y) => this.elevationAt(latLngFromLocalMeters(meshOrigin, x, y)) ?? reference
       ),
       vehicleKey: `${vehicleKey(state)}|${meshOrigin.lat},${meshOrigin.lng}|${elevationVersion}`,

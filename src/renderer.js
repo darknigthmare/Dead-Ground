@@ -1,7 +1,7 @@
 import { POI_TYPES, ZOMBIE_TYPES } from "./constants.js";
 import { distanceMeters, latLngFromLocalMeters, localMeters, offsetMeters } from "./geo.js";
 import { artImage, DECOR_ART, FX_ART, ICON_ART, MAP_ART, PROP_ART, STRUCTURE_MAP_ART, TEXTURE_ART } from "./art.js";
-import { DECOR_CELL_METERS, decorAt } from "./decor.js";
+import { DECOR_CELL_METERS, decorAt, decorClear, decorZones } from "./decor.js";
 import {
   setViewBearing,
   viewHeading,
@@ -53,7 +53,7 @@ export function drawGameOverlay(ctx, project, state, viewport, options = {}) {
 
 function drawWorld(ctx, project, state, viewport, options, visible) {
   drawWeatherBackdrop(ctx, state, viewport, options);
-  drawDecor(ctx, project, state, viewport);
+  drawDecor(ctx, project, state, viewport, options);
   drawTrails(ctx, project, state, options);
   drawBase(ctx, project, state, visible, options);
   drawBaseSurvivors(ctx, project, state, visible, options);
@@ -1284,7 +1284,7 @@ export function drawWeatherForeground(ctx, state, viewport) {
 
 // Décors de rue déterministes : la grille visible est déduite de la projection
 // locale (base, +100 m est, +100 m nord), sans dépendre du fournisseur de carte.
-function drawDecor(ctx, project, state, viewport) {
+function drawDecor(ctx, project, state, viewport, options = {}) {
   const origin = state.base?.pos;
   if (!origin) return;
   const o = project(origin);
@@ -1307,10 +1307,7 @@ function drawDecor(ctx, project, state, viewport) {
   const minY = Math.floor((Math.min(...corners.map((c) => c.y)) - pad) / DECOR_CELL_METERS);
   const maxY = Math.floor((Math.max(...corners.map((c) => c.y)) + pad) / DECOR_CELL_METERS);
   if ((maxX - minX + 1) * (maxY - minY + 1) > 2500) return;
-  const keepClear = [
-    { pos: { x: 0, y: 0 }, radius: (state.base.radius ?? 40) + 25 },
-    ...state.pois.map((poi) => ({ pos: localMeters(origin, poi.pos), radius: 38 }))
-  ];
+  const keepClear = decorZones(state, localMeters);
   const mapRotation = Math.atan2(ay, ax);
   ctx.save();
   ctx.globalAlpha = .92;
@@ -1320,7 +1317,9 @@ function drawDecor(ctx, project, state, viewport) {
     for (let cy = minY; cy <= maxY; cy += 1) {
       const decor = decorAt(state.seed ?? 0, cx, cy);
       if (!decor) continue;
-      if (keepClear.some((zone) => Math.hypot(zone.pos.x - decor.x, zone.pos.y - decor.y) < zone.radius)) continue;
+      if (!decorClear(decor, keepClear)) continue;
+      // Vue immersive WebGL : seuls les débris restent peints, le reste est debout (base3d.js).
+      if (options.base3d && decor.kind !== "debris") continue;
       const image = artImage(DECOR_ART[decor.kind]);
       if (!image) continue;
       const point = project(latLngFromLocalMeters(origin, decor.x, decor.y));
