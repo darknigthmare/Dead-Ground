@@ -37,7 +37,8 @@ export const ICON_ART = Object.freeze({
   actions: names("act-", "icons", ["fire", "melee", "heal", "antidote", "sprint", "auto", "return"]),
   roles: names("role-", "icons", ["idle", "guard", "medic", "engineer", "scout", "farmer"]),
   vitals: names("vit-", "icons", ["health", "stamina", "infection", "noise", "threat", "infected"]),
-  conditions: names("cond-", "icons", ["bleeding", "sprain", "fracture", "vehicle"])
+  conditions: names("cond-", "icons", ["bleeding", "sprain", "fracture", "vehicle"]),
+  ui: names("ui-", "icons", ["sound-on", "sound-off", "pause", "play", "settings", "search", "locate"])
 });
 
 export const DECOR_ART = names("decor-", "props", ["car-wreck", "burnt-car", "barricade", "debris", "tent", "dead-tree"]);

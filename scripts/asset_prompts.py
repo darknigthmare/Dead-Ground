@@ -243,3 +243,15 @@ ICONS_4 = {
     "cond-fracture": "a white bone cracked in two with a red jagged line",
     "cond-vehicle": "a rugged olive expedition van seen from the side",
 }
+
+# ---------------------------------------------------------------- lot 5
+
+ICONS_5 = {
+    "ui-sound-on": "a rugged military field radio speaker emitting soft lime-green sound waves",
+    "ui-sound-off": "a rugged military field radio speaker crossed by a short red slash, no waves",
+    "ui-pause": "two thick vertical olive metal bars, like a pause symbol stamped on a steel plate",
+    "ui-play": "a thick lime-green triangle pointing right, like a play symbol stamped on a steel plate",
+    "ui-settings": "a worn steel cog wheel with a small wrench crossing it",
+    "ui-search": "a brass magnifying glass over a folded paper map",
+    "ui-locate": "a lime-green GPS crosshair target over a tiny map pin",
+}

@@ -511,6 +511,11 @@ def main() -> None:
             save_webp(fit(clean_hidden_rgb(key_magenta(Image.open(raw / f"{name}.png"))), 96, 0.92), ASSETS / "icons" / f"{name}.webp", 88)
         print("batch4 ok")
 
+    if wanted("batch5"):
+        for name in P.ICONS_5:
+            save_webp(fit(clean_hidden_rgb(key_magenta(Image.open(raw / f"{name}.png"))), 96, 0.92), ASSETS / "icons" / f"{name}.webp", 88)
+        print("batch5 ok")
+
 
 if __name__ == "__main__":
     main()

@@ -253,7 +253,7 @@ function drawPois(ctx, project, state, visible, options) {
     }
 
     if (propArt) {
-      drawPoiArt(ctx, propArt, poi, radius, hasNest, hasSignal);
+      drawPoiArt(ctx, propArt, poi, radius, hasNest, hasSignal, poi.vehicleWreck && !state.vehicle?.discovered);
     } else {
     ctx.shadowColor = COLORS.shadow;
     ctx.shadowBlur = 8;
@@ -843,7 +843,7 @@ function drawDecor(ctx, project, state, viewport) {
   ctx.restore();
 }
 
-function drawPoiArt(ctx, image, poi, radius, hasNest, hasSignal) {
+function drawPoiArt(ctx, image, poi, radius, hasNest, hasSignal, hasWreck = false) {
   const size = radius * 2.3;
   ctx.save();
   ctx.shadowColor = COLORS.shadow;
@@ -856,6 +856,8 @@ function drawPoiArt(ctx, image, poi, radius, hasNest, hasSignal) {
     const overlaySize = size * (hasNest ? .78 : .55);
     ctx.drawImage(overlay, hasNest ? -overlaySize / 2 : size * .18, hasNest ? -overlaySize / 2 : size * .1, overlaySize, overlaySize);
   }
+  const wreck = hasWreck ? artImage(DECOR_ART["burnt-car"]) : null;
+  if (wreck) ctx.drawImage(wreck, -size * .05, size * .02, size * .5, size * .5);
   const signal = hasSignal ? artImage(MAP_ART.signal) : null;
   if (signal) ctx.drawImage(signal, -size * .5, size * .12, size * .4, size * .4);
   if (poi.looted && !poi.outpost && !hasNest) {

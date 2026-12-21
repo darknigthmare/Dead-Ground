@@ -3011,3 +3011,34 @@ button:disabled {
   height: 14px;
   margin-right: 4px;
 }
+
+/* Pack 2.3 · lot 5 : icônes d'interface et derniers glyphes */
+.hud-icon .art-icon,
+.icon-button .art-icon {
+  width: 22px;
+  height: 22px;
+  margin: auto;
+}
+
+.hud-icon .sound-off,
+.hud-icon[aria-pressed="false"] .sound-on {
+  display: none;
+}
+
+.hud-icon[aria-pressed="false"] .sound-off {
+  display: block;
+}
+
+#locate-me .art-icon,
+#open-settings .art-icon,
+[data-action="resume"] .art-icon,
+.base-badges .art-icon,
+.inventory-grid .art-icon,
+.panel-title > span .art-icon,
+.mission-history .art-icon {
+  display: inline-block;
+  width: 18px;
+  height: 18px;
+  margin-right: 4px;
+  vertical-align: middle;
+}

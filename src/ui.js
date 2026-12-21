@@ -23,7 +23,7 @@ import {
   isNight
 } from "./geo.js";
 import { portraitForSurvivor, VISUAL_ASSETS } from "./visuals.js";
-import { BESTIARY_ART, DIFFICULTY_ART, ICON_ART, iconMarkup, LOADING_ART, PANEL_ART, PROP_ART, TUTORIAL_ART } from "./art.js";
+import { BESTIARY_ART, DIFFICULTY_ART, ICON_ART, iconMarkup, LOADING_ART, MAP_ART, PANEL_ART, PROP_ART, TUTORIAL_ART } from "./art.js";
 
 function panelBanner(src) {
   return `<div class="mission-visual-banner" aria-hidden="true"><img src="${src}" alt="" width="960" height="640" loading="lazy" decoding="async" /></div>`;
@@ -85,12 +85,12 @@ export class GameUI {
             <form id="location-search-form" class="search-row">
               <label class="sr-only" for="location-search">Adresse ou ville</label>
               <input id="location-search" type="search" autocomplete="street-address" placeholder="Ville, adresse, lieu…" />
-              <button class="icon-button" type="submit" aria-label="Rechercher">⌕</button>
+              <button class="icon-button" type="submit" aria-label="Rechercher">${iconMarkup(ICON_ART.ui.search, "⌕")}</button>
             </form>
             <div class="coordinate-card">
               <div><span>LAT</span><strong id="selected-lat">—</strong></div>
               <div><span>LNG</span><strong id="selected-lng">—</strong></div>
-              <button id="locate-me" class="secondary-button compact" type="button">◎ Ma position</button>
+              <button id="locate-me" class="secondary-button compact" type="button">${iconMarkup(ICON_ART.ui.locate, "◎ ")}Ma position</button>
             </div>
           </div>
 
@@ -115,7 +115,7 @@ export class GameUI {
           <div class="setup-actions">
             <button id="start-game" class="primary-button" type="button"><span>Établir la base</span><b>→</b></button>
             <button id="continue-game" class="secondary-button" type="button" hidden>Continuer la sauvegarde</button>
-            <button id="open-settings" class="text-button" type="button">⚙ Paramètres Google Maps</button>
+            <button id="open-settings" class="text-button" type="button">${iconMarkup(ICON_ART.ui.settings, "⚙ ")}Paramètres Google Maps</button>
             <nav class="legal-links" aria-label="Informations légales">
               <a href="./privacy.html">Confidentialité</a>
               <a href="./terms.html">Conditions d’utilisation</a>
@@ -133,8 +133,8 @@ export class GameUI {
             <span id="weather-icon">☀</span><div><small>MÉTÉO</small><strong id="weather-label">Ciel clair</strong></div>
           </div>
           <div class="hud-tools hud-card">
-            <button type="button" data-action="toggle-sound" class="hud-icon" aria-label="Activer ou couper le son">◖</button>
-            <button type="button" data-action="pause" class="hud-icon" aria-label="Mettre en pause">Ⅱ</button>
+            <button type="button" data-action="toggle-sound" class="hud-icon" aria-label="Activer ou couper le son"><img class="art-icon sound-on" src="${ICON_ART.ui["sound-on"]}" alt="" width="96" height="96" decoding="async" /><img class="art-icon sound-off" src="${ICON_ART.ui["sound-off"]}" alt="" width="96" height="96" decoding="async" /></button>
+            <button type="button" data-action="pause" class="hud-icon" aria-label="Mettre en pause">${iconMarkup(ICON_ART.ui.pause, "Ⅱ")}</button>
           </div>
         </header>
 
@@ -203,7 +203,7 @@ export class GameUI {
             <h2 id="pause-title">Pause tactique</h2>
             <p>La simulation et les vagues sont arrêtées.</p>
             <div class="modal-menu">
-              <button type="button" data-action="resume" class="primary-button">Reprendre</button>
+              <button type="button" data-action="resume" class="primary-button">${iconMarkup(ICON_ART.ui.play, "")}Reprendre</button>
               <button type="button" data-action="export-save" class="secondary-button">Exporter la sauvegarde</button>
               <label class="secondary-button file-button">Importer une sauvegarde<input id="import-save-input" type="file" accept="application/json" hidden /></label>
               <button type="button" data-action="settings" class="secondary-button">Paramètres</button>
@@ -991,7 +991,7 @@ export class GameUI {
         <div class="base-stat"><span>Structure</span><div class="meter"><i style="width:${baseRatio * 100}%"></i></div><b>${Math.ceil(base.health)}/${base.maxHealth}</b></div>
         <div class="base-stat"><span>Palissade</span><div class="meter wall"><i style="width:${wallRatio * 100}%"></i></div><b>${base.wallMaxHealth > 0 ? `${Math.ceil(base.wallHealth)}/${base.wallMaxHealth}` : "ABSENTE"}</b></div>
         <div class="base-stat"><span>Moral</span><div class="meter morale"><i style="width:${base.morale}%"></i></div><b>${Math.round(base.morale)}%</b></div>
-        <div class="base-badges"><span class="${base.generatorOnline ? "online" : ""}">ϟ ${base.generatorOnline ? "Générateur actif" : "Générateur hors ligne"}</span><span>◇ ${base.traps} piège(s)</span><span>⌂ ${state.pois.filter((poi) => poi.outpost).length} avant-poste(s)</span></div>
+        <div class="base-badges"><span class="${base.generatorOnline ? "online" : ""}">${iconMarkup(ICON_ART.structures.generator, "ϟ")} ${base.generatorOnline ? "Générateur actif" : "Générateur hors ligne"}</span><span>${iconMarkup(ICON_ART.recipes.trap, "◇")} ${base.traps} piège(s)</span><span>${iconMarkup(MAP_ART.outpost, "⌂")} ${state.pois.filter((poi) => poi.outpost).length} avant-poste(s)</span></div>
         <div class="repair-row">
           <button type="button" data-action="repair-wall" class="secondary-button compact" ${!base.wallMaxHealth || base.wallHealth >= base.wallMaxHealth || !state.player.atBase ? "disabled" : ""}>Réparer palissade</button>
           <button type="button" data-action="repair-base" class="secondary-button compact" ${base.health >= base.maxHealth || !state.player.atBase ? "disabled" : ""}>Réparer centre</button>
@@ -1107,10 +1107,10 @@ export class GameUI {
       <div class="panel-title"><div><small>FABRICATION & LOGISTIQUE</small><h2>Atelier de survie</h2></div><span>Niveau ${state.base.structures.workshop}</span></div>
       ${panelBanner(PANEL_ART.workshop)}
       <div class="inventory-grid">
-        <div><span>✚ Kits terrain</span><b>${state.inventory.fieldKit}</b><button type="button" data-action="use-field-kit" ${state.inventory.fieldKit <= 0 ? "disabled" : ""}>UTILISER</button></div>
-        <div><span>⚒ Kits réparation</span><b>${state.inventory.repairKit}</b><button type="button" data-action="repair-vehicle-kit" ${canUseRepairKit ? "" : "disabled"}>RÉPARER</button></div>
-        <div><span>◇ Pièges stockés</span><b>${state.inventory.trap}</b><button type="button" data-action="deploy-trap" ${state.inventory.trap <= 0 || !state.player.atBase ? "disabled" : ""}>DÉPLOYER</button></div>
-        <div><span>⌬ Antidotes</span><b>${state.inventory.antidote}</b><button type="button" data-action="antidote" ${state.inventory.antidote <= 0 || state.player.infection <= 0 ? "disabled" : ""}>INJECTER</button></div>
+        <div><span>${iconMarkup(ICON_ART.recipes.fieldKit, "✚")} Kits terrain</span><b>${state.inventory.fieldKit}</b><button type="button" data-action="use-field-kit" ${state.inventory.fieldKit <= 0 ? "disabled" : ""}>UTILISER</button></div>
+        <div><span>${iconMarkup(ICON_ART.recipes.repairKit, "⚒")} Kits réparation</span><b>${state.inventory.repairKit}</b><button type="button" data-action="repair-vehicle-kit" ${canUseRepairKit ? "" : "disabled"}>RÉPARER</button></div>
+        <div><span>${iconMarkup(ICON_ART.recipes.trap, "◇")} Pièges stockés</span><b>${state.inventory.trap}</b><button type="button" data-action="deploy-trap" ${state.inventory.trap <= 0 || !state.player.atBase ? "disabled" : ""}>DÉPLOYER</button></div>
+        <div><span>${iconMarkup(ICON_ART.recipes.antidote, "⌬")} Antidotes</span><b>${state.inventory.antidote}</b><button type="button" data-action="antidote" ${state.inventory.antidote <= 0 || state.player.infection <= 0 ? "disabled" : ""}>INJECTER</button></div>
       </div>
       <article class="vehicle-card ${vehicle.active ? "active" : ""}">
         <div class="vehicle-visual" aria-hidden="true"><img src="${VISUAL_ASSETS.vehicle}" alt="" width="384" height="384" loading="lazy" decoding="async" /></div>
@@ -1137,7 +1137,7 @@ export class GameUI {
 
   renderResearchPanel(state) {
     this.panelContent.innerHTML = `
-      <div class="panel-title"><div><small>CENTRE D’ANALYSE</small><h2>Arbre de recherche</h2></div><span>⌁ ${Math.floor(state.resources.intel)} renseignements</span></div>
+      <div class="panel-title"><div><small>CENTRE D’ANALYSE</small><h2>Arbre de recherche</h2></div><span>${iconMarkup(ICON_ART.resources.intel, "⌁")} ${Math.floor(state.resources.intel)} renseignements</span></div>
       ${panelBanner(PANEL_ART.research)}
       <p class="panel-description">Les renseignements viennent des missions, nids, sites sensibles et alphas. Chaque technologie applique un bonus permanent.</p>
       <div class="research-grid">
@@ -1166,7 +1166,7 @@ export class GameUI {
         }).join("") || `<div class="empty-state">Aucune transmission active. La radio écoute le secteur.</div>`}
       </div>
       <div class="panel-subtitle"><strong>HISTORIQUE RÉCENT</strong><span>${state.missionsCompleted} mission(s) réussie(s)</span></div>
-      <div class="mission-history">${state.missions.history.slice(0, 8).map((mission) => `<span>${MISSION_TYPES[mission.type]?.icon ?? "✓"} ${escapeHtml(mission.title)}</span>`).join("") || "Aucune mission terminée."}</div>
+      <div class="mission-history">${state.missions.history.slice(0, 8).map((mission) => `<span>${iconMarkup(ICON_ART.missions[mission.type], MISSION_TYPES[mission.type]?.icon ?? "✓")} ${escapeHtml(mission.title)}</span>`).join("") || "Aucune mission terminée."}</div>
     `;
   }
 

@@ -43,6 +43,7 @@ test("chaque système de jeu possède son illustration ou son icône", () => {
   assert.deepEqual(Object.keys(DIFFICULTY_ART).sort(), Object.values(DIFFICULTIES).map((item) => item.id).sort());
   assert.equal(TUTORIAL_ART.length, TUTORIAL_STEPS.length);
   assert.deepEqual(Object.keys(BESTIARY_ART).sort(), Object.keys(ZOMBIE_TYPES).sort());
+  assert.deepEqual(Object.keys(ICON_ART.ui), ["sound-on", "sound-off", "pause", "play", "settings", "search", "locate"]);
   assert.deepEqual(Object.keys(ICON_ART.conditions), ["bleeding", "sprain", "fracture", "vehicle"]);
   assert.deepEqual(Object.keys(DECOR_ART).sort(), DECOR_KINDS.map((kind) => kind.id).sort());
   assert.deepEqual(Object.keys(ICON_ART.vitals), ["health", "stamina", "infection", "noise", "threat", "infected"]);
