@@ -23,7 +23,7 @@ import {
   isNight
 } from "./geo.js";
 import { portraitForSurvivor, VISUAL_ASSETS } from "./visuals.js";
-import { ICON_ART, iconMarkup, LOADING_ART, PANEL_ART, PROP_ART } from "./art.js";
+import { DIFFICULTY_ART, ICON_ART, iconMarkup, LOADING_ART, PANEL_ART, PROP_ART, TUTORIAL_ART } from "./art.js";
 
 function panelBanner(src) {
   return `<div class="mission-visual-banner" aria-hidden="true"><img src="${src}" alt="" width="960" height="640" loading="lazy" decoding="async" /></div>`;
@@ -102,6 +102,7 @@ export class GameUI {
             <div class="difficulty-grid" role="radiogroup" aria-label="Difficulté">
               ${Object.values(DIFFICULTIES).map((difficulty) => `
                 <button class="difficulty-card ${difficulty.id === "normal" ? "selected" : ""}" type="button" data-difficulty="${difficulty.id}" role="radio" aria-checked="${difficulty.id === "normal"}">
+                  <span class="difficulty-art" aria-hidden="true"><img src="${DIFFICULTY_ART[difficulty.id]}" alt="" width="720" height="480" loading="lazy" decoding="async" /></span>
                   <strong>${escapeHtml(difficulty.label)}</strong>
                   <small>${escapeHtml(difficulty.description)}</small>
                 </button>
@@ -169,13 +170,13 @@ export class GameUI {
         </section>
 
         <section id="action-dock" class="action-dock hud-card game-only" aria-label="Actions">
-          <button type="button" data-action="fire"><span>◉</span><b>TIRER</b><small>Espace</small></button>
-          <button type="button" data-action="melee"><span>⌁</span><b>FRAPPER</b><small>F</small></button>
-          <button type="button" data-action="heal"><span>✚</span><b>SOIGNER</b><small>1</small></button>
-          <button type="button" data-action="antidote"><span>⌬</span><b>ANTIDOTE</b><small>2</small></button>
-          <button id="sprint-button" type="button" data-action="sprint"><span>»</span><b>SPRINT</b><small>Shift</small></button>
-          <button id="auto-fire-button" class="active" type="button" data-action="auto-fire"><span>⌖</span><b>AUTO</b><small>A</small></button>
-          <button type="button" data-action="return-base"><span>⌂</span><b>RETOUR</b><small>R</small></button>
+          <button type="button" data-action="fire"><span aria-hidden="true">${iconMarkup(ICON_ART.actions.fire, "◉")}</span><b>TIRER</b><small>Espace</small></button>
+          <button type="button" data-action="melee"><span aria-hidden="true">${iconMarkup(ICON_ART.actions.melee, "⌁")}</span><b>FRAPPER</b><small>F</small></button>
+          <button type="button" data-action="heal"><span aria-hidden="true">${iconMarkup(ICON_ART.actions.heal, "✚")}</span><b>SOIGNER</b><small>1</small></button>
+          <button type="button" data-action="antidote"><span aria-hidden="true">${iconMarkup(ICON_ART.actions.antidote, "⌬")}</span><b>ANTIDOTE</b><small>2</small></button>
+          <button id="sprint-button" type="button" data-action="sprint"><span aria-hidden="true">${iconMarkup(ICON_ART.actions.sprint, "»")}</span><b>SPRINT</b><small>Shift</small></button>
+          <button id="auto-fire-button" class="active" type="button" data-action="auto-fire"><span aria-hidden="true">${iconMarkup(ICON_ART.actions.auto, "⌖")}</span><b>AUTO</b><small>A</small></button>
+          <button type="button" data-action="return-base"><span aria-hidden="true">${iconMarkup(ICON_ART.actions.return, "⌂")}</span><b>RETOUR</b><small>R</small></button>
         </section>
 
         <section id="poi-card" class="poi-card glass-panel game-only" hidden></section>
@@ -184,6 +185,7 @@ export class GameUI {
 
         <div id="tutorial-modal" class="modal-backdrop game-only" hidden>
           <section class="modal-card tutorial-card" role="dialog" aria-modal="true" aria-labelledby="tutorial-title">
+            <div class="tutorial-art" aria-hidden="true"><img id="tutorial-art" alt="" width="720" height="480" decoding="async" /></div>
             <span class="modal-kicker">PROTOCOLE DE SURVIE</span>
             <h2 id="tutorial-title"></h2>
             <p id="tutorial-body"></p>
@@ -845,6 +847,9 @@ export class GameUI {
     const wasHidden = modal.hidden;
     const step = TUTORIAL_STEPS[Math.min(state.tutorialIndex, TUTORIAL_STEPS.length - 1)];
     modal.hidden = false;
+    const tutorialArt = this.root.querySelector("#tutorial-art");
+    const tutorialSrc = TUTORIAL_ART[state.tutorialIndex] ?? TUTORIAL_ART[0];
+    if (tutorialArt && tutorialArt.getAttribute("src") !== tutorialSrc) tutorialArt.setAttribute("src", tutorialSrc);
     this.root.querySelector("#tutorial-title").textContent = step.title;
     this.root.querySelector("#tutorial-body").textContent = step.body;
     this.root.querySelector("#tutorial-progress").innerHTML = TUTORIAL_STEPS.map((_, index) => `<i class="${index <= state.tutorialIndex ? "active" : ""}"></i>`).join("");
@@ -1050,13 +1055,13 @@ export class GameUI {
     this.panelContent.innerHTML = `
       <div class="panel-title"><div><small>COMMUNAUTÉ</small><h2>Survivants & affectations</h2></div><span>${state.base.roster.length} personnes</span></div>
       ${panelBanner(PANEL_ART.community)}
-      <div class="role-summary">${Object.entries(SURVIVOR_ROLES).filter(([id]) => id !== "idle").map(([id, role]) => `<span title="${escapeHtml(role.description)}">${role.icon} ${roleCounts[id] ?? 0}</span>`).join("")}</div>
+      <div class="role-summary">${Object.entries(SURVIVOR_ROLES).filter(([id]) => id !== "idle").map(([id, role]) => `<span title="${escapeHtml(role.description)}"><i aria-hidden="true">${iconMarkup(ICON_ART.roles[id], role.icon)}</i> ${roleCounts[id] ?? 0}</span>`).join("")}</div>
       <p class="panel-description">Les rôles modifient directement défense, soins, coûts, exploration et production. Les affectations se changent uniquement à la base.</p>
       <div class="survivor-list">
         ${state.base.roster.map((survivor) => {
           const role = SURVIVOR_ROLES[survivor.role] ?? SURVIVOR_ROLES.idle;
           return `<article class="survivor-card ${survivor.injured ? "injured" : ""}">
-            <div class="survivor-avatar" aria-hidden="true"><img src="${portraitForSurvivor(survivor.id)}" alt="" width="320" height="320" loading="lazy" decoding="async" /><span>${role.icon}</span></div>
+            <div class="survivor-avatar" aria-hidden="true"><img src="${portraitForSurvivor(survivor.id)}" alt="" width="320" height="320" loading="lazy" decoding="async" /><span>${iconMarkup(ICON_ART.roles[survivor.role], role.icon)}</span></div>
             <div class="survivor-copy"><strong>${escapeHtml(survivor.name)}</strong><small>Arrivé jour ${survivor.joinedDay} · Moral ${Math.round(survivor.morale)}%</small><div class="mini-meter"><i style="width:${survivor.health}%"></i></div></div>
             <select data-survivor-role="${survivor.id}" aria-label="Rôle de ${escapeHtml(survivor.name)}" ${!state.player.atBase ? "disabled" : ""}>
               ${Object.entries(SURVIVOR_ROLES).map(([id, definition]) => `<option value="${id}" ${id === survivor.role ? "selected" : ""}>${definition.icon} ${escapeHtml(definition.label)}</option>`).join("")}

@@ -21,6 +21,9 @@ import {
 } from "./maps/google-map.js";
 import { FallbackMapAdapter } from "./maps/fallback-map.js";
 import { preloadMapArt } from "./art.js";
+
+// Zoom d’ouverture d’une partie : assez près pour lire les sprites animés.
+const GAME_START_ZOOM = 20;
 import {
   preloadSpriteAtlases,
   spriteAtlasStatus
@@ -230,7 +233,7 @@ function launchState(state) {
   ui.setPhase("game");
   mapAdapter.setMode("game");
   mapAdapter.setSnapshot(state);
-  mapAdapter.panTo(state.player.pos, 18);
+  mapAdapter.panTo(state.player.pos, GAME_START_ZOOM);
 
   engine = new GameEngine(state, {
     onFrame: (nextState, renderMetadata) => {

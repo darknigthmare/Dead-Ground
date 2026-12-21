@@ -23,7 +23,7 @@ export const MAP_ART = Object.freeze({
 
 export const FX_ART = names("fx-", "fx", ["muzzle", "smoke", "acid", "spark", "stain", "blast"]);
 
-export const TEXTURE_ART = names("tex-", "textures", ["ground", "asphalt", "roof", "tiles", "rubble"]);
+export const TEXTURE_ART = names("tex-", "textures", ["ground", "asphalt", "roof", "tiles", "rubble", "fog"]);
 
 export const ICON_ART = Object.freeze({
   resources: names("res-", "icons", ["food", "water", "wood", "metal", "ammo", "medicine", "fuel", "parts", "intel"]),
@@ -33,7 +33,9 @@ export const ICON_ART = Object.freeze({
   ]),
   recipes: names("cr-", "icons", ["ammoCrate", "fieldKit", "repairKit", "trap", "antidote"]),
   weather: names("wx-", "icons", ["clear", "rain", "fog", "storm", "heat"]),
-  missions: names("ms-", "icons", ["rescue", "supply", "nest", "intel", "vehicle"])
+  missions: names("ms-", "icons", ["rescue", "supply", "nest", "intel", "vehicle"]),
+  actions: names("act-", "icons", ["fire", "melee", "heal", "antidote", "sprint", "auto", "return"]),
+  roles: names("role-", "icons", ["idle", "guard", "medic", "engineer", "scout", "farmer"])
 });
 
 export const PANEL_ART = names("panel-", "visuals", [
@@ -42,6 +44,10 @@ export const PANEL_ART = names("panel-", "visuals", [
 
 export const LOADING_ART = `${ROOT}/visuals/loading-briefing.webp`;
 
+export const DIFFICULTY_ART = names("difficulty-", "visuals", ["easy", "normal", "hard"]);
+
+export const TUTORIAL_ART = Object.freeze([1, 2, 3, 4].map((step) => `${ROOT}/visuals/tutorial-${step}.webp`));
+
 export const ART_ASSET_PATHS = Object.freeze([
   ...Object.values(PROP_ART),
   ...Object.values(MAP_ART),
@@ -49,7 +55,9 @@ export const ART_ASSET_PATHS = Object.freeze([
   ...Object.values(TEXTURE_ART),
   ...Object.values(ICON_ART).flatMap((group) => Object.values(group)),
   ...Object.values(PANEL_ART),
-  LOADING_ART
+  LOADING_ART,
+  ...Object.values(DIFFICULTY_ART),
+  ...TUTORIAL_ART
 ]);
 
 /**

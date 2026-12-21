@@ -6,6 +6,8 @@ import path from "node:path";
 
 import {
   ART_ASSET_PATHS,
+  DIFFICULTY_ART,
+  TUTORIAL_ART,
   ICON_ART,
   iconMarkup,
   PROP_ART
@@ -15,8 +17,11 @@ import {
   MISSION_TYPES,
   POI_TYPES,
   RESEARCH_TECHS,
+  DIFFICULTIES,
   RESOURCE_META,
   STRUCTURES,
+  SURVIVOR_ROLES,
+  TUTORIAL_STEPS,
   WEATHER_TYPES
 } from "../src/constants.js";
 
@@ -30,6 +35,9 @@ test("chaque système de jeu possède son illustration ou son icône", () => {
   assert.deepEqual(Object.keys(ICON_ART.recipes).sort(), Object.keys(CRAFTING_RECIPES).sort());
   assert.deepEqual(Object.keys(ICON_ART.weather).sort(), Object.keys(WEATHER_TYPES).sort());
   assert.deepEqual(Object.keys(ICON_ART.missions).sort(), Object.keys(MISSION_TYPES).sort());
+  assert.deepEqual(Object.keys(ICON_ART.roles).sort(), Object.keys(SURVIVOR_ROLES).sort());
+  assert.deepEqual(Object.keys(DIFFICULTY_ART).sort(), Object.values(DIFFICULTIES).map((item) => item.id).sort());
+  assert.equal(TUTORIAL_ART.length, TUTORIAL_STEPS.length);
 });
 
 test("les fichiers du pack existent, sont des WebP légers et sont tous mis en cache hors ligne", async () => {

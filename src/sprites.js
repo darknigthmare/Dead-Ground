@@ -227,7 +227,7 @@ export function stableAnimationOffset(id) {
 
 export function spriteScaleForZoom(zoom) {
   const normalized = Number(zoom ?? 17);
-  return Math.max(0.72, Math.min(1.12, 0.88 + (normalized - 17) * 0.08));
+  return Math.max(0.72, Math.min(1.6, 0.88 + (normalized - 17) * 0.22));
 }
 
 export function frameIndexForClip(clip, nowMs, options = {}) {

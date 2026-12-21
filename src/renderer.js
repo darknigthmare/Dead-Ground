@@ -1,6 +1,6 @@
 import { POI_TYPES, ZOMBIE_TYPES } from "./constants.js";
 import { distanceMeters, offsetMeters } from "./geo.js";
-import { artImage, FX_ART, MAP_ART, PROP_ART } from "./art.js";
+import { artImage, FX_ART, MAP_ART, PROP_ART, TEXTURE_ART } from "./art.js";
 import {
   drawSpriteFrame,
   smoothedHeading,
@@ -748,7 +748,18 @@ function drawWeatherForeground(ctx, state, viewport) {
   if (!["rain", "storm", "fog"].includes(type)) return;
   const now = performanceNow();
   ctx.save();
-  if (type === "fog") {
+  const fogTexture = type === "fog" ? artImage(TEXTURE_ART.fog) : null;
+  if (fogTexture && typeof ctx.createPattern === "function" && typeof DOMMatrix !== "undefined") {
+    // Deux nappes peintes qui dérivent à des vitesses différentes.
+    for (const [speed, scale, alpha] of [[.018, 1.6, .34], [-.011, 2.4, .22]]) {
+      const pattern = ctx.createPattern(fogTexture, "repeat");
+      if (!pattern) break;
+      pattern.setTransform(new DOMMatrix().translateSelf(now * speed, now * speed * .35).scaleSelf(scale, scale));
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = pattern;
+      ctx.fillRect(0, 0, viewport.width, viewport.height);
+    }
+  } else if (type === "fog") {
     ctx.globalAlpha = .12;
     for (let index = 0; index < 7; index += 1) {
       const y = ((index * 97 + now * .012) % (viewport.height + 160)) - 80;

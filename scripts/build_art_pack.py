@@ -474,6 +474,20 @@ def main() -> None:
             save_webp(image, ASSETS / "visuals" / f"{name}.webp", 78)
             print("illustration", name)
 
+    if wanted("batch2"):
+        for name in P.ICONS_2:
+            save_webp(fit(clean_hidden_rgb(key_magenta(Image.open(raw / f"{name}.png"))), 96, 0.92), ASSETS / "icons" / f"{name}.webp", 88)
+        for name in P.PORTRAITS_2:
+            save_webp(Image.open(raw / f"{name}.png").convert("RGB").resize((320, 320), Image.LANCZOS), ASSETS / "visuals" / f"{name}.webp", 80)
+        for name in P.ILLUSTRATIONS_2:
+            image = Image.open(raw / f"{name}.png").convert("RGB").resize((720, 480), Image.LANCZOS)
+            save_webp(image, ASSETS / "visuals" / f"{name}.webp", 76)
+        fog = make_seamless(Image.open(raw / "tex-fog.png"), 512).convert("L")
+        alpha = fog.point(lambda v: min(255, int(v * 1.15)))
+        save_webp(Image.merge("RGBA", (Image.new("L", fog.size, 236), Image.new("L", fog.size, 242), Image.new("L", fog.size, 240), alpha)),
+                  ASSETS / "textures" / "tex-fog.webp", 78)
+        print("batch2 ok")
+
 
 if __name__ == "__main__":
     main()

@@ -6,10 +6,12 @@
 
 - 82 visuels originaux générés avec gpt-image-2 : maîtres d’acteurs, fourgon, 16 décors cartographiques, 6 effets, 5 textures raccordables, 39 icônes et 7 bandeaux de panneaux ;
 - pipeline réexécutable `generate_art_pack.py` / `build_art_pack.py` avec prompts versionnés ;
-- module `src/art.js` (registre, cache d’images, balises d’icônes décoratives) et cache PWA de tout le pack.
+- module `src/art.js` (registre, cache d’images, balises d’icônes décoratives) et cache PWA de tout le pack ;
+- lot 2 : 7 icônes d’actions, 6 icônes de rôles, 6 nouveaux portraits (12 au total), 3 illustrations de difficulté, 4 illustrations du tutoriel et une texture de brouillard animée.
 
 ### Modifié
 
+- zoom d’ouverture d’une partie rapproché (20) et taille des sprites indexée plus fortement sur le zoom ;
 - animations fluides : rig procédural sur un maître unique, 8 à 14 frames par cycle, rotation continue et cap lissé à la place des huit directions ;
 - lieux, base, pièges, balise, nids et avant-postes dessinés avec leurs décors ; tirs, crachats, impacts, explosions et cadavres avec des effets peints ;
 - terrain de secours texturé (sol, routes, toits, gravats) ancré au monde ;

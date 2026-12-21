@@ -2858,3 +2858,69 @@ button:disabled {
   width: 38px;
   height: 38px;
 }
+
+/* Pack graphique 2.3, lot 2 : actions, rôles, difficulté et tutoriel. */
+.action-dock button > span {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin: 0 auto;
+}
+
+.action-dock button:disabled .art-icon {
+  filter: grayscale(1) brightness(.6);
+}
+
+.role-summary span > i {
+  display: inline-block;
+  width: 18px;
+  height: 18px;
+  vertical-align: middle;
+}
+
+.survivor-avatar span {
+  overflow: hidden;
+  width: 20px;
+  height: 20px;
+}
+
+.difficulty-card {
+  align-content: start;
+}
+
+.difficulty-art {
+  display: block;
+  height: 54px;
+  margin: -4px -2px 2px;
+  overflow: hidden;
+  border-radius: 7px;
+}
+
+.difficulty-art img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: saturate(.85);
+}
+
+.tutorial-art {
+  height: 150px;
+  margin: -4px 0 14px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+}
+
+.tutorial-art img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+@media (max-width: 720px) {
+  .difficulty-art { display: none; }
+  .tutorial-art { height: 110px; }
+}

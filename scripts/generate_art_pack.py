@@ -37,6 +37,14 @@ def jobs():
         yield name, "1024x1024", "medium", f"{P.ICON} Subject: {desc}."
     for name, (size, desc) in P.ILLUSTRATIONS.items():
         yield name, size, "high", f"{P.ILLUSTRATION} {desc}"
+    # lot 2
+    for name, desc in P.ICONS_2.items():
+        yield name, "1024x1024", "medium", f"{P.ICON} Subject: {desc}."
+    for name, desc in P.PORTRAITS_2.items():
+        yield name, "1024x1024", "high", f"{P.PORTRAIT} Subject: {desc}."
+    for name, (size, desc) in P.ILLUSTRATIONS_2.items():
+        yield name, size, "high", f"{P.ILLUSTRATION} {desc}"
+    yield "tex-fog", "1024x1024", "medium", P.FOG
 
 
 def generate(out: Path, name: str, size: str, quality: str, prompt: str) -> str:

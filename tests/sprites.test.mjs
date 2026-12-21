@@ -205,10 +205,10 @@ test("la quantification couvre exactement les huit directions avec bouclage", ()
 
 test("l'échelle tactique est bornée aux zooms extrêmes", () => {
   assert.equal(spriteScaleForZoom(15), .72);
-  assert.equal(spriteScaleForZoom(18), .96);
-  assert.equal(spriteScaleForZoom(20), 1.12);
+  assert.ok(Math.abs(spriteScaleForZoom(18) - 1.1) < 1e-9);
+  assert.ok(Math.abs(spriteScaleForZoom(20) - 1.54) < 1e-9);
   assert.equal(spriteScaleForZoom(-100), .72);
-  assert.equal(spriteScaleForZoom(100), 1.12);
+  assert.equal(spriteScaleForZoom(100), 1.6);
 });
 
 test("les boucles avancent, les actions tiennent leur dernière pose et la réduction de mouvement est stable", () => {

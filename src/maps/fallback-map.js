@@ -84,7 +84,7 @@ export class FallbackMapAdapter {
   panTo(position, zoom) {
     this.center = { ...position };
     if (Number.isFinite(zoom)) {
-      this.pixelsPerMeter = Math.max(0.45, Math.min(2.4, (zoom - 14) * 0.34));
+      this.pixelsPerMeter = Math.max(0.45, Math.min(2.8, (zoom - 14) * 0.34));
     }
   }
 
@@ -144,7 +144,7 @@ export class FallbackMapAdapter {
         this.snapshot,
         { width: this.width, height: this.height },
         {
-          zoom: 17 + this.pixelsPerMeter,
+          zoom: 14 + this.pixelsPerMeter / 0.34,
           clear: false,
           reducedMotion: this.reducedMotion,
           animationTimeMs: this.animationTimeMs

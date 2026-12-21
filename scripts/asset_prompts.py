@@ -151,3 +151,50 @@ ILLUSTRATIONS = {
     "panel-threat": ("1536x1024", "A dark infected nest spreading through an abandoned underground car park: crimson fungal growths, emergency red lights, distant shambling silhouettes, no gore."),
     "loading-briefing": ("1536x1024", "Night briefing around a paper map lit by a lime-green lamp: hands placing pins, radio set, coffee cups, tense atmosphere."),
 }
+
+# ---------------------------------------------------------------- lot 2
+
+ICONS_2 = {
+    # barre d'actions
+    "act-fire": "a short civilian carbine firing with a small muzzle flash",
+    "act-melee": "a heavy wrench raised for a strike with motion lines",
+    "act-heal": "a roll of bandage and a small med kit with a plain red cross",
+    "act-antidote": "an auto-injector syringe with glowing lime liquid",
+    "act-sprint": "a worn hiking boot kicking up dust, motion lines",
+    "act-auto": "a tripod-mounted sentry rifle with a lime targeting light",
+    "act-return": "a small fortified house with a lime-green radio light, home",
+    # rôles de survivants
+    "role-idle": "a folding camp chair with a coffee mug",
+    "role-guard": "a binocular and a whistle on a lanyard",
+    "role-medic": "a stethoscope around a white armband with a red cross",
+    "role-engineer": "a hard hat over a wrench and screwdriver",
+    "role-scout": "a compass on top of a folded trail map",
+    "role-farmer": "a trowel and a basket of fresh vegetables",
+}
+
+PORTRAIT = (
+    "Square head-and-shoulders portrait of an original adult civilian survivor, neutral determined expression, "
+    "worn practical clothes, dusty dim light, dark charcoal background with a discreet lime-green rim light. "
+    + "Semi-realistic painterly illustration, no text, no logo, no gore."
+)
+
+PORTRAITS_2 = {
+    "survivor-07": "a woman in her sixties with short grey hair and a knitted scarf",
+    "survivor-08": "a young man of South Asian descent with a beanie and a scratched cheek",
+    "survivor-09": "a broad-shouldered Black woman in her forties wearing a mechanic jacket",
+    "survivor-10": "a wiry man in his fifties with a grey beard and reading glasses",
+    "survivor-11": "a young East Asian woman with a ponytail and a hi-vis vest",
+    "survivor-12": "a North African man in his thirties with a short beard and a hooded parka",
+}
+
+ILLUSTRATIONS_2 = {
+    "difficulty-easy": ("1536x1024", "A quiet suburban street at morning with a survivor scouting from a rooftop, few distant infected, calm light."),
+    "difficulty-normal": ("1536x1024", "A survivor running between abandoned cars at dusk while a group of infected approaches, tense."),
+    "difficulty-hard": ("1536x1024", "A burning barricade at night under heavy rain, a dense horde pressing against it, red emergency lights."),
+    "tutorial-1": ("1536x1024", "A survivor standing at the edge of a fallen quarter looking at a paper map, smoke columns on the horizon."),
+    "tutorial-2": ("1536x1024", "Two survivors carefully entering a looted pharmacy with flashlights, shelves knocked over."),
+    "tutorial-3": ("1536x1024", "Survivors working together in a fortified yard: a guard on a tower, a medic, an engineer fixing a generator, a gardener."),
+    "tutorial-4": ("1536x1024", "A radio beacon mast lit with a lime-green signal at dawn while a civilian convoy approaches in the distance."),
+}
+
+FOG = "Seamless tileable texture: soft drifting wisps of white fog and mist on a pure black background, no objects, even density, fills the frame edge to edge."

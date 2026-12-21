@@ -12,10 +12,10 @@ import {
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
-test("le registre référence exactement les onze visuels livrés", async () => {
-  assert.equal(VISUAL_ASSET_PATHS.length, 11);
+test("le registre référence exactement les dix-sept visuels livrés", async () => {
+  assert.equal(VISUAL_ASSET_PATHS.length, 17);
   assert.equal(new Set(VISUAL_ASSET_PATHS).size, VISUAL_ASSET_PATHS.length);
-  assert.equal(VISUAL_ASSETS.survivors.length, 6);
+  assert.equal(VISUAL_ASSETS.survivors.length, 12);
 
   for (const assetPath of VISUAL_ASSET_PATHS) {
     assert.match(assetPath, /^\.\/src\/assets\/visuals\/[\w-]+\.webp$/);
@@ -33,5 +33,5 @@ test("le portrait d’un survivant est stable et reste hors sauvegarde", () => {
 
   assert.deepEqual(secondPass, firstPass);
   assert.ok(firstPass.every((portrait) => VISUAL_ASSETS.survivors.includes(portrait)));
-  assert.ok(new Set(firstPass).size >= 5);
+  assert.ok(new Set(firstPass).size >= 9);
 });
