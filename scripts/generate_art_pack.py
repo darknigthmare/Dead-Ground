@@ -79,6 +79,9 @@ def jobs():
     for name, desc in P.SKY_13.items():
         yield name, "1536x1024", "medium", desc
     yield "sky-skyline", "1536x1024", "high", P.SKYLINE_13
+    # lot 20 : survivants de la base debout
+    for name, desc in P.UPRIGHT_20.items():
+        yield name, "1024x1536", "high", f"{P.UPRIGHT} {desc}"
     # lot 17 : sol vectoriel et arbres de la vue immersive
     for name, desc in P.GROUND_17.items():
         yield name, "1024x1024", "medium", f"{desc} {P.STYLE} No text."

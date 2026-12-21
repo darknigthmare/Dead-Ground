@@ -9,7 +9,7 @@ import { artImage, TEXTURE_ART, TREE_ART } from "../art.js";
 import { drawImmersiveScene, figureFrame, PIN_POLE_METERS, skyColors } from "../immersive.js";
 import { ImmersiveGL, terrainGrid } from "../immersive-gl.js";
 import { buildingMesh } from "../buildings.js";
-import { baseKey, baseParts } from "../base3d.js";
+import { baseKey, baseParts, vehicleKey, vehicleParts } from "../base3d.js";
 import { nightDarkness } from "../renderer.js";
 import { groundMatrixCss, groundToScreen3, immersiveCamera, immersiveZoomFor, screenToGround, screenToRelief } from "../perspective.js";
 
@@ -20,7 +20,7 @@ export const IMMERSIVE_CAMERA_METERS = Object.freeze({ initial: 10, min: 4, max:
 const OVERLAY_UNITS_PER_METER = 10;
 /** Taille réelle debout (m) ; les cases d'image ont ~11 % de marge au-dessus. */
 const FIGURE_METERS = Object.freeze({
-  player: 1.8, walker: 1.75, runner: 1.75, screamer: 1.75, spitter: 1.8, armored: 2.05, brute: 2.4, alpha: 2.7
+  player: 1.8, guard: 1.78, medic: 1.72, worker: 1.76, walker: 1.75, runner: 1.75, screamer: 1.75, spitter: 1.8, armored: 2.05, brute: 2.4, alpha: 2.7
 });
 const FIGURE_FILL = 0.89;
 /** Sol fin autour du survivant (relief WebGL) : 1024 px à 14 px/m ≈ 73 m de côté. */
@@ -625,6 +625,11 @@ export class FallbackMapAdapter {
       buildingKey: `${buildings?.version ?? 0}|${meshOrigin.lat},${meshOrigin.lng}|${baseKey(state.base)}|${elevationVersion}`,
       buildingMesh: () => buildingMesh(
         [...(buildings?.list ?? []), ...baseParts(state.base, meshOrigin)],
+        (x, y) => this.elevationAt(latLngFromLocalMeters(meshOrigin, x, y)) ?? reference
+      ),
+      vehicleKey: `${vehicleKey(state)}|${meshOrigin.lat},${meshOrigin.lng}|${elevationVersion}`,
+      vehicleMesh: () => buildingMesh(
+        vehicleParts(state, meshOrigin),
         (x, y) => this.elevationAt(latLngFromLocalMeters(meshOrigin, x, y)) ?? reference
       ),
       model: scene.model,

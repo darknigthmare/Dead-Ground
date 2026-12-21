@@ -686,6 +686,13 @@ def main() -> None:
             print("tree", name, tree.size)
         print("batch17 ok")
 
+    if wanted("batch20"):
+        # Survivants de la base debout (même disposition que le lot 13).
+        for name in P.UPRIGHT_20:
+            info = build_upright(raw, name)
+            print("upright", name, info["width"], info["height"])
+        print("batch20 ok")
+
 
 if __name__ == "__main__":
     main()

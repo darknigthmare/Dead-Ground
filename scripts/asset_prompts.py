@@ -336,6 +336,9 @@ UPRIGHT_13 = {
     **{f"up-{name}": "Seen from the front, facing the viewer: " + desc for name, desc in ACTORS.items() if name != "player"},
 }
 
+# Lot 20 : survivants de la base debout dans la vue immersive.
+UPRIGHT_20 = {f"up-{name[4:]}": "Seen from the front, facing the viewer: " + desc for name, desc in NPCS_9.items()}
+
 SKY_13 = {
     "sky-clouds": (
         "A wide seamless band of soft drifting overcast clouds, painterly, light grey and white clouds only on a pure "

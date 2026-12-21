@@ -113,3 +113,47 @@ export function baseKey(base) {
   const health = base.wallMaxHealth > 0 ? Math.round((10 * (base.wallHealth ?? 0)) / base.wallMaxHealth) : 10;
   return [base.pos.lat, base.pos.lng, base.radius, s.wall, s.watchtower, ...Object.keys(SHELTERS).map((id) => s[id]), health].join(",");
 }
+
+export const PAINT = -3;
+export const CAB = -3.3;
+export const RUBBER = -4;
+
+/**
+ * Fourgon d'expédition en volumes (5,4 × 2 m, 2,3 m de haut) : caisse, cabine
+ * et quatre roues, orienté selon son cap (0 = nord, sens horaire).
+ * Garé à sa place une fois réparé, sous le survivant quand il conduit.
+ * @param {{ vehicle?: any, player?: { pos: { lat: number, lng: number } } }} state
+ * @param {{ lat: number, lng: number }} origin
+ */
+export function vehicleParts(state, origin) {
+  const vehicle = state?.vehicle;
+  if (!vehicle?.repaired) return [];
+  const position = vehicle.active ? state.player?.pos : vehicle.pos;
+  if (!position) return [];
+  const { x, y } = localMeters(origin, position);
+  const heading = Number(vehicle.heading ?? -0.32) || 0;
+  const forward = { x: Math.sin(heading), y: Math.cos(heading) };
+  const side = { x: forward.y, y: -forward.x };
+  const angle = Math.atan2(forward.y, forward.x);
+  const at = (along, across) => ({ x: x + forward.x * along + side.x * across, y: y + forward.y * along + side.y * across });
+  const part = (id, along, across, length, width, base, top, tone) => {
+    const center = at(along, across);
+    const piece = box(id, center.x, center.y, length, width, top, angle, tone);
+    piece.base = base;
+    return piece;
+  };
+  const parts = [
+    part(-200, -0.7, 0, 3.6, 2, 0.45, 2.35, PAINT),
+    part(-201, 1.85, 0, 1.5, 1.9, 0.45, 1.95, CAB)
+  ];
+  for (const along of [-1.75, 1.75]) {
+    for (const across of [-0.85, 0.85]) parts.push(part(-202 - parts.length, along, across, 0.72, 0.3, 0, 0.72, RUBBER));
+  }
+  return parts;
+}
+
+/** Clé du fourgon : position et cap arrondis (le maillage est petit, refait à chaque changement). */
+export function vehicleKey(state) {
+  const parts = vehicleParts(state, { lat: 0, lng: 0 });
+  return parts.length ? `${parts[0].center.x.toFixed(2)},${parts[0].center.y.toFixed(2)},${Number(state.vehicle.heading ?? 0).toFixed(3)}` : "none";
+}

@@ -86,7 +86,7 @@ export const DIFFICULTY_ART = names("difficulty-", "visuals", ["easy", "normal",
 export const TUTORIAL_ART = Object.freeze([1, 2, 3, 4].map((step) => `${ROOT}/visuals/tutorial-${step}.webp`));
 
 // Vue immersive : figurines debout (inactif 4 images, marche 8 images) et ciel.
-export const UPRIGHT_ART = names("up-", "sprites", ["player-back", "player-front", "walker", "runner", "brute", "screamer", "spitter", "armored", "alpha"]);
+export const UPRIGHT_ART = names("up-", "sprites", ["player-back", "player-front", "walker", "runner", "brute", "screamer", "spitter", "armored", "alpha", "guard", "medic", "worker"]);
 export const UPRIGHT_CELL = Object.freeze({ width: 128, height: 256 });
 export const UPRIGHT_CLIPS = Object.freeze({
   idle: Object.freeze({ row: 0, frames: 4, fps: 4 }),

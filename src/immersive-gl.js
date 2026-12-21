@@ -124,7 +124,18 @@ void main() {
     color = mix(wall * 0.9, pattern, detail);
     glow *= detail;
   }
-  if (vTone < 0.0) {
+  if (vTone < -2.5) {
+    // Fourgon : peinture kaki salie, bandeau de vitres sombres, pneus noirs.
+    glow = 0.0;
+    if (vTone < -3.5) color = vec3(0.07, 0.07, 0.07);
+    else if (vFacade.y < 0.0) color = vec3(0.28, 0.31, 0.21);
+    else {
+      color = vec3(0.34, 0.37, 0.25) * (0.75 + 0.25 * smoothstep(0.4, 1.2, vFacade.y));
+      // Vitres de la cabine seulement ; la caisse est pleine, avec une bande de rouille basse.
+      if (vTone < -3.15 && vFacade.y > 1.2 && vFacade.y < 1.8) color = vec3(0.08, 0.1, 0.12);
+      if (vTone > -3.15 && vFacade.y < 0.75) color *= 0.8;
+    }
+  } else if (vTone < 0.0) {
     // Pièces de la base : bois de pieux (−1) ou tôle ondulée rouillée (−2), sans fenêtres.
     glow = 0.0;
     bool wood = vTone > -1.5;
@@ -295,6 +306,9 @@ export class ImmersiveGL {
     this.buildingBuffer = gl.createBuffer();
     this.buildingCount = 0;
     this.buildingKey = "";
+    this.vehicleBuffer = gl.createBuffer();
+    this.vehicleCount = 0;
+    this.vehicleKey = "none";
     this.spriteBuffer = gl.createBuffer();
     /** @type {Map<string, WebGLTexture>} */
     this.textures = new Map();
@@ -351,6 +365,7 @@ export class ImmersiveGL {
    *   camera: any, ground: HTMLCanvasElement, dpr: number,
    *   terrainKey: string, terrainGrid: () => Float32Array,
    *   buildingKey: string, buildingMesh: () => Float32Array, model: Float32Array,
+ *   vehicleKey?: string, vehicleMesh?: () => Float32Array,
    *   light: number[], night: number, fog: string, figures: any[],
    *   pixelsPerMeter?: number, player?: number[] | null,
    *   detail?: { canvas: HTMLCanvasElement, matrix: Float32Array } | null,
@@ -426,11 +441,20 @@ export class ImmersiveGL {
       this.buildingCount = mesh.length / 9;
       this.buildingKey = scene.buildingKey;
     }
-    if (this.buildingCount > 0) {
+    // Fourgon : petit maillage refait seulement quand il bouge.
+    if (this.vehicleKey !== (scene.vehicleKey ?? "none")) {
+      const mesh = scene.vehicleMesh?.() ?? new Float32Array(0);
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.vehicleBuffer);
+      gl.bufferData(gl.ARRAY_BUFFER, mesh, gl.DYNAMIC_DRAW);
+      this.vehicleCount = mesh.length / 9;
+      this.vehicleKey = scene.vehicleKey ?? "none";
+    }
+    for (const { buffer, count } of [{ buffer: this.buildingBuffer, count: this.buildingCount }, { buffer: this.vehicleBuffer, count: this.vehicleCount }]) {
+      if (count <= 0) continue;
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       gl.useProgram(this.buildings.program);
-      gl.bindBuffer(gl.ARRAY_BUFFER, this.buildingBuffer);
+      gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
       this.bindAttributes(this.buildings, [["aPos", 3], ["aNormal", 3], ["aFacade", 2], ["aTone", 1]], 9);
       gl.uniformMatrix4fv(this.buildings.uniforms.uCam, false, cam);
       gl.uniformMatrix4fv(this.buildings.uniforms.uModel, false, scene.model);
@@ -440,7 +464,7 @@ export class ImmersiveGL {
       gl.uniform2fv(this.buildings.uniforms.uFogRange, fogRange);
       gl.uniform3fv(this.buildings.uniforms.uPlayer, scene.player ?? [-1e4, -1e4, 1]);
       gl.uniform1f(this.buildings.uniforms.uPxPerMeter, (scene.pixelsPerMeter ?? 1) * (camera.zoom ?? 1));
-      gl.drawArrays(gl.TRIANGLES, 0, this.buildingCount);
+      gl.drawArrays(gl.TRIANGLES, 0, count);
       this.unbind(this.buildings);
     }
 

@@ -476,6 +476,16 @@ function drawBaseSurvivors(ctx, project, state, visible, options) {
     const survivor = roster[index];
     if (survivor?.injured) continue;
     const patrol = survivorPatrol(index, now);
+    if (options.billboards) {
+      // Vue immersive : survivant debout, allié (ni yeux luisants ni chevron d'alerte).
+      const role = NPC_ATLAS_BY_ROLE[survivor?.role] ?? "npc-worker";
+      options.billboards.push({
+        id: `npc-${index}`, figure: role.slice(4), x: center.x + patrol.x * radius, y: center.y + patrol.y * radius,
+        height: size, moving: patrol.moving, fast: false, heading: viewHeading(patrol.heading), hurt: false,
+        boss: false, front: true, health: null, ally: true
+      });
+      continue;
+    }
     ctx.save();
     ctx.translate(center.x + patrol.x * radius, center.y + patrol.y * radius);
     drawSpriteFrame(ctx, NPC_ATLAS_BY_ROLE[survivor?.role] ?? "npc-worker", patrol.moving ? "walk" : "idle", patrol.heading, now + index * 377, {
@@ -838,7 +848,8 @@ function drawZombies(ctx, project, state, visible, options) {
 }
 
 function drawVehicle(ctx, project, state, visible, options) {
-  if (!state.vehicle?.repaired || state.vehicle.active) return;
+  // Vue immersive WebGL : le fourgon est un volume (base3d.js).
+  if (!state.vehicle?.repaired || state.vehicle.active || options.base3d) return;
   const parkedPosition = state.vehicle.pos;
   if (!parkedPosition) return;
   const point = project(parkedPosition);
@@ -913,6 +924,8 @@ function drawPlayer(ctx, project, state, visible, options) {
       moving: clip === "walk" || clip === "sprint", fast: clip === "sprint", heading: viewHeading(heading),
       hurt: clip === "hurt", boss: false, front: Math.cos(viewHeading(heading)) < -0.2, health: null, player: true
     });
+    spriteDrawn = true;
+  } else if (useVehicle && options.base3d) {
     spriteDrawn = true;
   } else if (useVehicle) {
     const conditionRatio = Math.max(0, Math.min(1, state.vehicle.condition / Math.max(1, state.vehicle.maxCondition)));

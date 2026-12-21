@@ -50,3 +50,21 @@ test("base 3D : tours de guet sur les diagonales et abris en tôle, maillage com
   assert.ok(mesh.some((value, index) => index % 9 === 8 && value === METAL));
   assert.equal(Math.min(...mesh.filter((_, index) => index % 9 === 2)), 12);
 });
+
+test("fourgon 3D : garé une fois réparé, sous le survivant quand il conduit, orienté selon son cap", async () => {
+  const { vehicleParts, vehicleKey, PAINT, RUBBER } = await import("../src/base3d.js");
+  assert.deepEqual(vehicleParts({ vehicle: { repaired: false, pos } }, pos), []);
+  const parked = vehicleParts({ vehicle: { repaired: true, active: false, pos, heading: 0 } }, pos);
+  assert.equal(parked.length, 6);
+  assert.equal(parked.filter((part) => part.tone === PAINT).length, 1);
+  assert.equal(parked.filter((part) => part.tone === RUBBER).length, 4);
+  // Cap nord : la cabine est devant (au nord) de la caisse.
+  assert.ok(parked[1].center.y > parked[0].center.y + 2 && Math.abs(parked[1].center.x) < 1e-9);
+  const east = vehicleParts({ vehicle: { repaired: true, active: false, pos, heading: Math.PI / 2 } }, pos);
+  assert.ok(east[1].center.x > east[0].center.x + 2);
+  const player = { pos: { lat: pos.lat + 0.001, lng: pos.lng } };
+  const driving = vehicleParts({ vehicle: { repaired: true, active: true, pos, heading: 0 }, player }, pos);
+  assert.ok(driving[0].center.y > 100, "le fourgon suit le survivant");
+  assert.notEqual(vehicleKey({ vehicle: { repaired: true, active: true, pos, heading: 0 }, player }), vehicleKey({ vehicle: { repaired: true, active: false, pos, heading: 0 }, player }));
+  assert.ok(signedArea(parked[2].footprint) > 0);
+});

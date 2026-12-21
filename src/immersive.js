@@ -252,7 +252,7 @@ function drawFigures(ctx, camera, figures, state, options, marksOnly = false) {
       ctx.filter = "none";
     }
     // Yeux luisants des infectés, la nuit, vus de face.
-    if (!figure.player && darkness > 0.2) {
+    if (!figure.player && !figure.ally && darkness > 0.2) {
       ctx.save();
       ctx.globalCompositeOperation = "lighter";
       ctx.globalAlpha = darkness * 0.9 * distanceFade;
@@ -269,7 +269,7 @@ function drawFigures(ctx, camera, figures, state, options, marksOnly = false) {
       ctx.restore();
     }
     // Infecté lointain (minuscule à l'échelle réelle) : chevron rouge au-dessus de la tête.
-    if (!figure.player && height < 30) {
+    if (!figure.player && !figure.ally && height < 30) {
       ctx.fillStyle = figure.boss ? "#ff4258" : "#ff6b4a";
       ctx.beginPath();
       ctx.moveTo(x, y - height - 3);
