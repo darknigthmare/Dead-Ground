@@ -82,7 +82,7 @@ const ui = new GameUI(appRoot, {
   travelToPoi: (id) => {
     if (engine?.travelToPoi(id)) {
       const poi = currentState.pois.find((item) => item.id === id);
-      if (poi) mapAdapter?.panTo(poi.pos);
+      if (poi) focusPoi(poi);
     }
   },
   dismissNotification: (id) => engine?.dismissNotification(id),
@@ -290,8 +290,14 @@ function selectPoi(id) {
   }
   if (engine.selectPoi(id)) {
     const poi = currentState.pois.find((item) => item.id === id);
-    if (poi) mapAdapter?.panTo(poi.pos);
+    if (poi) focusPoi(poi);
   }
+}
+
+/** Montre un lieu : la vue carte s'y centre, la vue immersive reste derrière le survivant (balise dorée). */
+function focusPoi(poi) {
+  if (mapAdapter?.camera) return;
+  mapAdapter?.panTo(poi.pos);
 }
 
 async function searchLocation(query) {

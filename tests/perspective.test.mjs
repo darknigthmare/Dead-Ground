@@ -207,3 +207,33 @@ test("molette et pincement rapprochent la caméra immersive, dans ses bornes", (
   adapter.pointerUp({ pointerId: 1 });
   assert.equal(adapter.pinch, null);
 });
+
+import { screenToGround3, screenToRelief } from "../src/perspective.js";
+
+test("clic sur le relief : l'écran retombe sur le point du sol surélevé visé", () => {
+  const camera = immersiveCamera(1440, 1000, 12);
+  for (const [gx, gy, h] of [[camera.anchorX + 20, camera.anchorY - 90, 30], [camera.anchorX - 40, camera.anchorY + 10, -12]]) {
+    const screen = groundToScreen3(camera, gx, gy, h);
+    const back = screenToGround3(camera, screen.x, screen.y, h);
+    assert.ok(Math.abs(back.x - gx) < 1e-6 && Math.abs(back.y - gy) < 1e-6);
+  }
+  // Colline : le sol monte de 0,2 px par px vers le nord (gy décroissant).
+  const hill = (gx, gy) => Math.max(0, (camera.anchorY - gy) * 0.2);
+  const target = { x: camera.anchorX + 15, y: camera.anchorY - 150 };
+  const screen = groundToScreen3(camera, target.x, target.y, hill(target.x, target.y));
+  const flat = screenToGround(camera, screen.x, screen.y);
+  const hit = screenToRelief(camera, screen.x, screen.y, hill);
+  assert.ok(Math.hypot(flat.x - target.x, flat.y - target.y) > 5, "le sol plat se tromperait");
+  assert.ok(Math.hypot(hit.x - target.x, hit.y - target.y) < 0.5, `${hit.x},${hit.y}`);
+});
+
+import { pinStyle } from "../src/immersive.js";
+
+test("balises : couleur selon l'état, nom affiché de près ou sur sélection", () => {
+  assert.equal(pinStyle({ selected: true, distance: 900 }).ring, "#ffcf5a");
+  assert.ok(pinStyle({ selected: true, distance: 900 }).label);
+  assert.ok(!pinStyle({ distance: 900 }).label);
+  assert.ok(pinStyle({ distance: 120 }).label);
+  assert.ok(pinStyle({ nest: true, distance: 50 }).pulse);
+  assert.equal(pinStyle({ kind: "base", distance: 400 }).label, true);
+});

@@ -1,4 +1,4 @@
-import { artImage, SKY_ART, UPRIGHT_ART, UPRIGHT_CELL, UPRIGHT_CLIPS } from "./art.js";
+import { artImage, MAP_ART, PROP_ART, SKY_ART, UPRIGHT_ART, UPRIGHT_CELL, UPRIGHT_CLIPS } from "./art.js";
 import { groundToScreen3 } from "./perspective.js";
 import { drawWeatherForeground, nightDarkness } from "./renderer.js";
 
@@ -268,6 +268,16 @@ function drawFigures(ctx, camera, figures, state, options, marksOnly = false) {
       }
       ctx.restore();
     }
+    // Infecté lointain (minuscule à l'échelle réelle) : chevron rouge au-dessus de la tête.
+    if (!figure.player && height < 30) {
+      ctx.fillStyle = figure.boss ? "#ff4258" : "#ff6b4a";
+      ctx.beginPath();
+      ctx.moveTo(x, y - height - 3);
+      ctx.lineTo(x - 4.5, y - height - 10);
+      ctx.lineTo(x + 4.5, y - height - 10);
+      ctx.closePath();
+      ctx.fill();
+    }
     if (figure.health !== null && figure.health !== undefined) {
       const barWidth = Math.max(18, width * 0.55);
       ctx.fillStyle = "rgba(0,0,0,.78)";
@@ -279,20 +289,141 @@ function drawFigures(ctx, camera, figures, state, options, marksOnly = false) {
   }
 }
 
+/** Hauteur réelle (m) du mât d'une balise de lieu. */
+export const PIN_POLE_METERS = 9;
+
+/**
+ * Apparence d'une balise : couleur de l'anneau, pulsation et étiquette.
+ * Le nom et la distance s'affichent de près (moins de 220 m) ou sur sélection.
+ */
+export function pinStyle(pin) {
+  const ring = pin.selected ? "#ffcf5a" : pin.nest ? "#ff4b55" : pin.mission ? "#7fd8ff" : pin.outpost ? "#74f59d"
+    : pin.kind === "base" ? "#d9ef79" : pin.looted ? "#8b8f86" : "#e7e2cf";
+  return { ring, pulse: Boolean(pin.mission || pin.nest), label: pin.selected || pin.kind === "base" || pin.distance < 220 };
+}
+
+/**
+ * Balises debout des lieux (mât, médaillon illustré, nom et distance), comme
+ * les points d'intérêt d'un jeu en réalité augmentée : visibles de loin, au-dessus
+ * de la 3D. Renvoie les zones cliquables (coordonnées écran).
+ */
+function drawPins(ctx, camera, pins, options) {
+  const hits = [];
+  const now = options.animationTimeMs ?? 0;
+  const ordered = [...pins].sort((a, b) => a.foot.y - b.foot.y);
+  // Étiquettes sans chevauchement : la balise la plus proche garde la sienne.
+  const taken = [];
+  const labelled = new Set();
+  for (const pin of [...pins].sort((a, b) => (b.selected - a.selected) || a.distance - b.distance)) {
+    const radius = Math.max(15, Math.min(28, pin.top.scale * pin.badgeMeters));
+    const box = { x: pin.top.x - 80, y: pin.top.y - radius * 2 - 26, w: 160, h: 22 };
+    if (taken.some((other) => box.x < other.x + other.w && other.x < box.x + box.w && box.y < other.y + other.h && other.y < box.y + box.h)) continue;
+    taken.push(box);
+    labelled.add(pin);
+  }
+  ctx.save();
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  for (const pin of ordered) {
+    const style = pinStyle(pin);
+    const radius = Math.max(15, Math.min(28, pin.top.scale * pin.badgeMeters));
+    const cx = pin.top.x;
+    const cy = pin.top.y - radius;
+    if (cx < -60 || cx > camera.width + 60 || cy < -60 || cy > camera.height + 40) continue;
+    const fade = pin.looted && !pin.selected ? 0.55 : 1;
+    ctx.globalAlpha = fade;
+    // Mât : trait sombre et âme claire, cercle au pied.
+    ctx.lineCap = "round";
+    ctx.strokeStyle = "rgba(8,10,9,.75)";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(pin.foot.x, pin.foot.y);
+    ctx.lineTo(cx, cy + radius);
+    ctx.stroke();
+    ctx.strokeStyle = style.ring;
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.ellipse(pin.foot.x, pin.foot.y, Math.max(4, radius * 0.55), Math.max(2, radius * 0.55 * camera.cos * 0.6), 0, 0, Math.PI * 2);
+    ctx.stroke();
+    if (style.pulse && !options.reducedMotion) {
+      const phase = (now / 1400) % 1;
+      ctx.globalAlpha = fade * (1 - phase) * 0.8;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius * (1 + phase * 0.9), 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.globalAlpha = fade;
+    }
+    // Médaillon illustré.
+    ctx.fillStyle = "rgba(10,13,11,.88)";
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+    ctx.fill();
+    const image = artImage(pin.kind === "base" ? MAP_ART.base : PROP_ART[pin.type] ?? PROP_ART.house);
+    if (image) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius - 2.5, 0, Math.PI * 2);
+      ctx.clip();
+      const size = radius * 2.1;
+      ctx.drawImage(image, cx - size / 2, cy - size / 2, size, size);
+      ctx.restore();
+    }
+    ctx.strokeStyle = style.ring;
+    ctx.lineWidth = pin.selected ? 3 : 2;
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+    ctx.stroke();
+    if (!labelled.has(pin)) {
+      // Étiquette masquée par une plus proche : rien de plus.
+    } else if (style.label) {
+      const distance = pin.distance < 1000 ? `${Math.round(pin.distance)} m` : `${(pin.distance / 1000).toFixed(1)} km`;
+      const text = `${pin.name} · ${distance}`;
+      ctx.font = "600 12px system-ui, sans-serif";
+      const width = ctx.measureText(text).width + 14;
+      const ty = cy - radius - 13;
+      ctx.fillStyle = "rgba(8,10,9,.8)";
+      ctx.beginPath();
+      ctx.roundRect?.(cx - width / 2, ty - 10, width, 20, 6);
+      if (!ctx.roundRect) ctx.rect(cx - width / 2, ty - 10, width, 20);
+      ctx.fill();
+      ctx.fillStyle = style.ring;
+      ctx.fillText(text, cx, ty + 0.5);
+    }
+    else {
+      // De loin : la distance seule, sous le médaillon.
+      const distance = pin.distance < 1000 ? `${Math.round(pin.distance)} m` : `${(pin.distance / 1000).toFixed(1)} km`;
+      ctx.font = "600 11px system-ui, sans-serif";
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = "rgba(8,10,9,.85)";
+      ctx.strokeText(distance, cx, cy + radius + 10);
+      ctx.fillStyle = style.ring;
+      ctx.fillText(distance, cx, cy + radius + 10);
+    }
+    hits.push({ x: cx, y: cy, r: radius + 6, pos: pin.pos });
+  }
+  ctx.restore();
+  return hits;
+}
+
 /**
  * Couche debout de la vue immersive : ciel, horizon, figurines et météo.
  * @param {CanvasRenderingContext2D} ctx
  * @param {ReturnType<import("./perspective.js").immersiveCamera>} camera
  * @param {Array<any>} figures
  * @param {any} state
- * @param {{ reducedMotion?: boolean, animationTimeMs?: number, parallaxX?: number, bearing?: number, skyline?: boolean, layer?: "sky" | "front" }} options
+ * @param {{ reducedMotion?: boolean, animationTimeMs?: number, parallaxX?: number, bearing?: number, skyline?: boolean, pins?: any[], layer?: "sky" | "front" }} options
+ * @returns {{ x: number, y: number, r: number, pos: { lat: number, lng: number } }[]} balises cliquables
  */
 export function drawImmersiveScene(ctx, camera, figures, state, options = {}) {
   ctx.clearRect(0, 0, camera.width, camera.height);
-  if (!state) return;
+  if (!state) return [];
   // Avec WebGL : le ciel passe sous la 3D, les marques et la météo au-dessus.
   if (options.layer !== "front") drawSky(ctx, camera, state, options);
-  if (options.layer === "sky") return;
+  if (options.layer === "sky") return [];
   drawFigures(ctx, camera, figures, state, options, options.layer === "front");
+  const hits = options.pins?.length ? drawPins(ctx, camera, options.pins, options) : [];
   drawWeatherForeground(ctx, state, { width: camera.width, height: camera.height });
+  return hits;
 }

@@ -112,6 +112,55 @@ export function groundToScreen3(camera, gx, gy, h) {
   };
 }
 
+/**
+ * Écran → point du sol surélevé de h pixels (inverse de groundToScreen3 à h
+ * donné) ; null au-dessus de l'horizon de ce plan.
+ */
+export function screenToGround3(camera, sx, sy, h) {
+  const zoom = camera.zoom ?? 1;
+  const lift = h * zoom;
+  const cot = camera.cos / camera.sin;
+  const dy = sy - camera.screenAnchorY;
+  const denominator = camera.cos + dy * camera.k;
+  if (denominator <= 1e-6) return null;
+  const v = (dy * (1 - lift * camera.k * cot) + lift * camera.sin) / denominator;
+  const w = 1 - v * camera.k - lift * camera.k * cot;
+  if (w <= 0.02) return null;
+  return { x: camera.anchorX + ((sx - camera.screenAnchorX) * w) / zoom, y: camera.anchorY + v / zoom };
+}
+
+/**
+ * Écran → sol en relief : on cherche la hauteur h où le rayon de l'écran
+ * coupe la surface h(gx, gy) (pixels du sol), par la méthode de la sécante.
+ * Exact sur un sol plat ; retombe sur le sol plat si le rayon ne converge pas.
+ * @param {(gx: number, gy: number) => number} heightAt
+ */
+export function screenToRelief(camera, sx, sy, heightAt, iterations = 10) {
+  const flat = screenToGround(camera, sx, sy);
+  if (!flat) return null;
+  const gap = (h) => {
+    const point = screenToGround3(camera, sx, sy, h);
+    return point ? heightAt(point.x, point.y) - h : NaN;
+  };
+  let h0 = 0;
+  let f0 = gap(h0);
+  let h1 = f0;
+  for (let guard = 0; guard < 30 && !Number.isFinite(gap(h1)); guard += 1) h1 /= 2;
+  let f1 = gap(h1);
+  for (let index = 0; index < iterations && Number.isFinite(f1) && Math.abs(f1) > 0.01; index += 1) {
+    if (Math.abs(f1 - f0) < 1e-9) break;
+    let next = h1 - (f1 * (h1 - h0)) / (f1 - f0);
+    // Au-delà de l'horizon du plan : on se rapproche de moitié jusqu'à revenir.
+    for (let guard = 0; guard < 30 && !Number.isFinite(gap(next)); guard += 1) next = (next + h1) / 2;
+    h0 = h1;
+    f0 = f1;
+    h1 = next;
+    f1 = gap(h1);
+  }
+  if (!Number.isFinite(f1) || Math.abs(f1) > 1) return flat;
+  return screenToGround3(camera, sx, sy, h1) ?? flat;
+}
+
 /** Plage de profondeur WebGL (w de la caméra) : du très proche à l'horizon. */
 export const DEPTH_NEAR_W = 0.2;
 export const DEPTH_FAR_W = 96;

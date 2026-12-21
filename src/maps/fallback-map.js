@@ -1,15 +1,16 @@
 import { drawGameOverlay, drawSelectionOverlay } from "../renderer.js";
 import {
+  distanceMeters,
   latLngFromLocalMeters,
   localMeters
 } from "../geo.js";
 import { stableNoise } from "../rng.js";
 import { artImage, TEXTURE_ART, TREE_ART } from "../art.js";
-import { drawImmersiveScene, figureFrame, skyColors } from "../immersive.js";
+import { drawImmersiveScene, figureFrame, PIN_POLE_METERS, skyColors } from "../immersive.js";
 import { ImmersiveGL, terrainGrid } from "../immersive-gl.js";
 import { buildingMesh } from "../buildings.js";
 import { nightDarkness } from "../renderer.js";
-import { groundMatrixCss, groundToScreen3, immersiveCamera, immersiveZoomFor, screenToGround } from "../perspective.js";
+import { groundMatrixCss, groundToScreen3, immersiveCamera, immersiveZoomFor, screenToGround, screenToRelief } from "../perspective.js";
 
 /** Vue immersive : résolution du sol (tuiles OSM 18-19) et caméra à 1:1. */
 export const IMMERSIVE_PIXELS_PER_METER = 3.6;
@@ -71,6 +72,11 @@ export class FallbackMapAdapter {
     /** Distance caméra–survivant de la vue immersive (m), molette pour la changer. */
     /** @type {number} */
     this.cameraMeters = IMMERSIVE_CAMERA_METERS.initial;
+    /** @type {((gx: number, gy: number) => number) | null} */
+    this.reliefHeight = null;
+    /** Balises cliquables de la dernière image (coordonnées écran). */
+    /** @type {{ x: number, y: number, r: number, pos: { lat: number, lng: number } }[]} */
+    this.pinHits = [];
     this.dragging = false;
     this.dragMoved = false;
     /** Doigts posés (pincement) et pincement en cours. */
@@ -128,7 +134,11 @@ export class FallbackMapAdapter {
       this.targetBearing = this.skyDrag.bearing - ((event.clientX - this.skyDrag.x) / this.camera.width) * Math.PI;
     });
     const endSkyDrag = () => { this.skyDrag = null; };
-    this.skyGrip.addEventListener("pointerup", endSkyDrag);
+    this.skyGrip.addEventListener("pointerup", (event) => {
+      // Simple tap dans le ciel : il vise peut-être une balise lointaine.
+      if (this.skyDrag && Math.abs(event.clientX - this.skyDrag.x) < 5) this.tapPin(event.clientX, event.clientY);
+      endSkyDrag();
+    });
     this.skyGrip.addEventListener("pointercancel", endSkyDrag);
 
     this.boundPointerDown = (event) => this.pointerDown(event);
@@ -222,6 +232,7 @@ export class FallbackMapAdapter {
     }
     const camera = immersive ? immersiveCamera(width, height, immersiveZoomFor(height, this.pixelsPerMeter, this.cameraMeters)) : null;
     this.camera = camera;
+    this.reliefHeight = null;
     this.upright.hidden = !camera;
     if (!camera) {
       this.glCanvas.hidden = true;
@@ -294,7 +305,9 @@ export class FallbackMapAdapter {
     const rect = this.container.getBoundingClientRect();
     const x = clientX - rect.left;
     const y = clientY - rect.top;
-    return this.camera ? screenToGround(this.camera, x, y) : { x, y };
+    if (!this.camera) return { x, y };
+    // Relief affiché : le clic vise le sol en pente, pas un plan plat.
+    return this.reliefHeight ? screenToRelief(this.camera, x, y, this.reliefHeight) : screenToGround(this.camera, x, y);
   }
 
   /** Point écran (coordonnées client) → position, ou null au-dessus de l'horizon. */
@@ -378,16 +391,51 @@ export class FallbackMapAdapter {
       bearing: this.bearing
     };
     const drawn3d = this.renderRelief(billboards, dpr, sceneOptions);
+    if (!drawn3d) this.reliefHeight = null;
     this.glCanvas.hidden = !drawn3d;
     this.front.hidden = !drawn3d;
     this.canvas.classList.toggle("is-draped", drawn3d);
     this.uprightCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const realCity = drawn3d && (this.buildingSet()?.list?.length ?? 0) > 0;
-    drawImmersiveScene(this.uprightCtx, camera, billboards, this.snapshot, { ...sceneOptions, skyline: !realCity, layer: drawn3d ? "sky" : undefined });
+    const pins = this.immersivePins();
+    const hits = drawImmersiveScene(this.uprightCtx, camera, billboards, this.snapshot, { ...sceneOptions, skyline: !realCity, layer: drawn3d ? "sky" : undefined, pins: drawn3d ? [] : pins });
+    this.pinHits = hits;
     if (drawn3d) {
       this.frontCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      drawImmersiveScene(this.frontCtx, camera, billboards, this.snapshot, { ...sceneOptions, layer: "front" });
+      this.pinHits = drawImmersiveScene(this.frontCtx, camera, billboards, this.snapshot, { ...sceneOptions, layer: "front", pins });
     }
+  }
+
+  /**
+   * Balises debout des lieux découverts et de la base (au-delà de 60 m), posées
+   * sur le relief, jusqu'à 1,5 km : on s'oriente dans la ville en 3D.
+   */
+  immersivePins() {
+    const state = this.snapshot;
+    const camera = this.camera;
+    if (!state || !camera) return [];
+    const ppm = this.pixelsPerMeter;
+    const player = state.player?.pos ?? this.center;
+    const entries = state.pois
+      .filter((poi) => poi.discovered)
+      .map((poi) => ({
+        kind: "poi", pos: poi.pos, type: poi.type, name: poi.name, selected: poi.id === state.selectedPoiId,
+        looted: Boolean(poi.looted), nest: Boolean(poi.nest?.active), outpost: Boolean(poi.outpost),
+        mission: Boolean(poi.missionMarker || (poi.campaignSignalPart && !poi.signalPartCollected)), badgeMeters: 1.6
+      }));
+    if (state.base?.pos && distanceMeters(player, state.base.pos) > 60) {
+      entries.push({ kind: "base", pos: state.base.pos, type: "base", name: "Base", selected: false, looted: false, nest: false, outpost: false, mission: false, badgeMeters: 2.2 });
+    }
+    return this.withGroundView(() => entries.flatMap((entry) => {
+      const distance = distanceMeters(player, entry.pos);
+      if (distance > 1500) return [];
+      const point = this.project(entry.pos);
+      const h = this.reliefHeight?.(point.x, point.y) ?? 0;
+      const foot = groundToScreen3(camera, point.x, point.y, h);
+      const top = groundToScreen3(camera, point.x, point.y, h + PIN_POLE_METERS * ppm);
+      if (!foot || !top) return [];
+      return [{ ...entry, distance, foot, top: { ...top, scale: top.scale * ppm } }];
+    }));
   }
 
   /** Couche tactique de la vue immersive, ramenée à l'échelle réelle. */
@@ -456,6 +504,8 @@ export class FallbackMapAdapter {
     const reference = playerElevation ?? 0;
     // 1:1 : un mètre de dénivelé = un mètre au sol (pixelsPerMeter pixels).
     const heightAt = (position) => ((this.elevationAt(position) ?? reference) - reference) * ppm;
+    /** Hauteur (px) d'un pixel du sol, pour viser le relief au clic. */
+    this.reliefHeight = (gx, gy) => this.withGroundView(() => heightAt(this.unproject(gx, gy)));
     const buildings = this.buildingSet();
     const state = this.snapshot;
     const sky = skyColors(state.totalMinutes ?? 0, state.weather?.type ?? "clear");
@@ -852,6 +902,15 @@ export class FallbackMapAdapter {
     this.center = latLngFromLocalMeters(this.centerStart, east, north);
   }
 
+  /** Balise touchée : on vise le lieu lui-même. Renvoie true si une balise a été touchée. */
+  tapPin(clientX, clientY) {
+    if (!this.camera) return false;
+    const rect = this.container.getBoundingClientRect();
+    const pin = this.pinHits.find((hit) => Math.hypot(clientX - rect.left - hit.x, clientY - rect.top - hit.y) <= hit.r);
+    if (pin) this.onClick(pin.pos);
+    return Boolean(pin);
+  }
+
   pointerUp(event) {
     this.pointers.delete(event.pointerId);
     if (this.pinch) {
@@ -864,6 +923,7 @@ export class FallbackMapAdapter {
       this.canvas.releasePointerCapture(event.pointerId);
     } catch {}
     if (!this.dragMoved) {
+      if (this.tapPin(event.clientX, event.clientY)) return;
       const position = this.screenToLatLng(event.clientX, event.clientY);
       if (position) this.onClick(position);
     }
