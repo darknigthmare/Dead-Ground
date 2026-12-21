@@ -295,3 +295,14 @@ EVENTS_8 = {
     "evt-rescue": ("1536x1024", "A survivor helping an exhausted civilian through the gate of a fortified palisade at night, warm lamp light, relief."),
     "evt-dawn": ("1536x1024", "Dawn over a fortified survivor compound: guards relieved on a watchtower, a gardener harvesting vegetables, soft golden light."),
 }
+
+# ---------------------------------------------------------------- lot 9
+
+NPCS_9 = {
+    "npc-guard": "An original adult survivor sentry with a hunting rifle slung on the back, hands free, dark blue padded vest, "
+                 "grey beanie, lime-green armband on the left arm.",
+    "npc-medic": "An original adult survivor field medic, hands free, white jacket with a plain red cross patch on the back, "
+                 "medical satchel, short dark hair.",
+    "npc-worker": "An original adult survivor engineer carrying nothing, hands free, orange work overalls, yellow hard hat, "
+                  "tool belt around the waist.",
+}

@@ -290,6 +290,14 @@ PROFILES = {
     "spitter": {"leg": 0.055, "arm": 0.045, "twist": 0.06, "sway": 0.9, "lean": 0.3},
     "armored": {"leg": 0.045, "arm": 0.035, "twist": 0.04, "sway": 1.0, "lean": 0.1},
     "alpha": {"leg": 0.05, "arm": 0.05, "twist": 0.05, "sway": 1.0, "lean": 0.4, "fall": 1.2},
+    "npc-guard": {"leg": 0.065, "arm": 0.04, "twist": 0.04, "sway": 0.5, "lean": 0.3},
+    "npc-medic": {"leg": 0.065, "arm": 0.05, "twist": 0.04, "sway": 0.5, "lean": 0.3},
+    "npc-worker": {"leg": 0.065, "arm": 0.05, "twist": 0.05, "sway": 0.6, "lean": 0.3},
+}
+
+NPC_ACTORS = {
+    npc: {"file": f"{npc}.png", "clips": {"idle": (8, 5, True), "walk": (12, 10, True)}}
+    for npc in ("npc-guard", "npc-medic", "npc-worker")
 }
 
 COMMON = {"idle": (8, 6, True), "move": (12, 10, True), "attack": (8, 12, False), "hurt": (5, 14, False), "death": (12, 12, False)}
@@ -553,6 +561,25 @@ def main() -> None:
         for name in P.EVENTS_8:
             save_webp(Image.open(raw / f"{name}.png").convert("RGB").resize((480, 320), Image.LANCZOS), ASSETS / "visuals" / f"{name}.webp", 76)
         print("batch8 ok")
+
+    if wanted("batch9"):
+        manifest_path = ASSETS / "sprites" / "atlas-manifest.json"
+        manifest = json.loads(manifest_path.read_text())
+        for actor_id, spec in NPC_ACTORS.items():
+            info = build_actor(raw, actor_id, spec)
+            manifest["atlases"][actor_id] = {
+                "id": actor_id,
+                "assetPath": f"./src/assets/sprites/{info['file']}",
+                "cell": CELL,
+                "directions": ["n"],
+                "layout": "single north-facing direction rotated continuously at runtime, clip row, frame column",
+                "animationSource": "gpt-image-2 master animated by the procedural rig of scripts/build_art_pack.py",
+                "width": info["width"],
+                "height": info["height"],
+                "clips": info["clips"],
+            }
+            print("npc", actor_id, info["width"], info["height"])
+        manifest_path.write_text(json.dumps(manifest, indent=2) + "\n")
 
 
 if __name__ == "__main__":

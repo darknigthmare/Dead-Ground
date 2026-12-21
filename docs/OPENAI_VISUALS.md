@@ -89,6 +89,7 @@ Le 21 décembre 2026, tout le pack runtime a été régénéré ou complété av
 | `src/assets/fx/fx-lightning`, `fx-dust`, `fx-glow`, `textures/tex-rain` | éclair d'orage, poussière (fumée recolorée), halo procédural, pluie raccordable (lot 6) |
 | `src/assets/props/map-*` | infrastructures construites dessinées autour de la base (lot 7) |
 | `src/assets/visuals/evt-*` | vignettes des alertes vague, nid, sauvetage et aube ; `eventArtForNotice` réutilise aussi d'autres visuels (lot 8) |
+| `src/assets/sprites/npc-*` | survivants animés de la base, choisis selon le rôle (lot 9) |
 | `src/assets/icons/ui-*` | boutons son, pause, reprise, paramètres, recherche et position (lot 5) |
 | `src/assets/icons/cond-*` | icônes d'état du survivant : saignement, entorse, fracture, fourgon (lot 4) |
 | `src/assets/visuals/panel-*.webp`, `loading-briefing.webp` | bandeaux des panneaux base, expéditions/menace, communauté, atelier, recherche et journal |

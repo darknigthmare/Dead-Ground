@@ -118,9 +118,9 @@ function inspectCell(image, cell, column, row) {
   return { visible, boundary, hash: hash >>> 0 };
 }
 
-test("le catalogue livre neuf atlas PNG uniques, bornés et conformes au manifeste", async () => {
-  assert.equal(SPRITE_ASSET_PATHS.length, 9);
-  assert.equal(new Set(SPRITE_ASSET_PATHS).size, 9);
+test("le catalogue livre douze atlas PNG uniques, bornés et conformes au manifeste", async () => {
+  assert.equal(SPRITE_ASSET_PATHS.length, 12);
+  assert.equal(new Set(SPRITE_ASSET_PATHS).size, 12);
   const manifest = JSON.parse(await readFile(path.join(root, "src/assets/sprites/atlas-manifest.json"), "utf8"));
   assert.equal(manifest.format, "dead-ground-sprite-atlas-v2");
   assert.deepEqual(Object.keys(manifest.atlases).sort(), Object.keys(SPRITE_ATLASES).sort());

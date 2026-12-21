@@ -142,6 +142,43 @@ export const SPRITE_ATLASES = Object.freeze({
       drive: Object.freeze({ row: 2, frames: 6, fps: 14, loop: true }),
       disabled: Object.freeze({ row: 3, frames: 1, fps: 1, loop: false })
     })
+  }),
+  // Survivants non joueurs : patrouilles décoratives dans l'enceinte.
+  "npc-guard": Object.freeze({
+    id: "npc-guard",
+    src: `${SPRITE_ROOT}/npc-guard.png`,
+    cell: 96,
+    directions: 1,
+    displaySize: 40,
+    anchorY: 0.5,
+    clips: Object.freeze({
+      idle: Object.freeze({ row: 0, frames: 8, fps: 5, loop: true }),
+      walk: Object.freeze({ row: 1, frames: 12, fps: 10, loop: true })
+    })
+  }),
+  "npc-medic": Object.freeze({
+    id: "npc-medic",
+    src: `${SPRITE_ROOT}/npc-medic.png`,
+    cell: 96,
+    directions: 1,
+    displaySize: 40,
+    anchorY: 0.5,
+    clips: Object.freeze({
+      idle: Object.freeze({ row: 0, frames: 8, fps: 5, loop: true }),
+      walk: Object.freeze({ row: 1, frames: 12, fps: 10, loop: true })
+    })
+  }),
+  "npc-worker": Object.freeze({
+    id: "npc-worker",
+    src: `${SPRITE_ROOT}/npc-worker.png`,
+    cell: 96,
+    directions: 1,
+    displaySize: 40,
+    anchorY: 0.5,
+    clips: Object.freeze({
+      idle: Object.freeze({ row: 0, frames: 8, fps: 5, loop: true }),
+      walk: Object.freeze({ row: 1, frames: 12, fps: 10, loop: true })
+    })
   })
 });
 

@@ -26,3 +26,18 @@ test("les décors sont déterministes, dans leur cellule et de densité modéré
     [0, 1, 2, 3, 4, 5].map((cx) => decorAt(2, cx, 0)?.kind ?? null)
   );
 });
+
+test("les patrouilles des survivants restent dans l'enceinte et marquent des pauses", async () => {
+  const { survivorPatrol } = await import("../src/renderer.js");
+  let moving = 0;
+  let still = 0;
+  for (let index = 0; index < 6; index += 1) {
+    for (let t = 0; t < 20000; t += 250) {
+      const patrol = survivorPatrol(index, t);
+      assert.ok(Math.hypot(patrol.x, patrol.y) < 0.75, "dans la palissade");
+      assert.ok(Number.isFinite(patrol.heading));
+      if (patrol.moving) moving += 1; else still += 1;
+    }
+  }
+  assert.ok(moving > still && still > 0);
+});

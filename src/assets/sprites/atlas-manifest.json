@@ -418,6 +418,84 @@
           "loop": false
         }
       }
+    },
+    "npc-guard": {
+      "id": "npc-guard",
+      "assetPath": "./src/assets/sprites/npc-guard.png",
+      "cell": 96,
+      "directions": [
+        "n"
+      ],
+      "layout": "single north-facing direction rotated continuously at runtime, clip row, frame column",
+      "animationSource": "gpt-image-2 master animated by the procedural rig of scripts/build_art_pack.py",
+      "width": 1152,
+      "height": 192,
+      "clips": {
+        "idle": {
+          "row": 0,
+          "frames": 8,
+          "fps": 5,
+          "loop": true
+        },
+        "walk": {
+          "row": 1,
+          "frames": 12,
+          "fps": 10,
+          "loop": true
+        }
+      }
+    },
+    "npc-medic": {
+      "id": "npc-medic",
+      "assetPath": "./src/assets/sprites/npc-medic.png",
+      "cell": 96,
+      "directions": [
+        "n"
+      ],
+      "layout": "single north-facing direction rotated continuously at runtime, clip row, frame column",
+      "animationSource": "gpt-image-2 master animated by the procedural rig of scripts/build_art_pack.py",
+      "width": 1152,
+      "height": 192,
+      "clips": {
+        "idle": {
+          "row": 0,
+          "frames": 8,
+          "fps": 5,
+          "loop": true
+        },
+        "walk": {
+          "row": 1,
+          "frames": 12,
+          "fps": 10,
+          "loop": true
+        }
+      }
+    },
+    "npc-worker": {
+      "id": "npc-worker",
+      "assetPath": "./src/assets/sprites/npc-worker.png",
+      "cell": 96,
+      "directions": [
+        "n"
+      ],
+      "layout": "single north-facing direction rotated continuously at runtime, clip row, frame column",
+      "animationSource": "gpt-image-2 master animated by the procedural rig of scripts/build_art_pack.py",
+      "width": 1152,
+      "height": 192,
+      "clips": {
+        "idle": {
+          "row": 0,
+          "frames": 8,
+          "fps": 5,
+          "loop": true
+        },
+        "walk": {
+          "row": 1,
+          "frames": 12,
+          "fps": 10,
+          "loop": true
+        }
+      }
     }
   }
 }

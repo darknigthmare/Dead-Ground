@@ -44,6 +44,7 @@ export function drawGameOverlay(ctx, project, state, viewport, options = {}) {
   drawWeatherBackdrop(ctx, state, viewport);
   drawDecor(ctx, project, state, viewport);
   drawBase(ctx, project, state, visible);
+  drawBaseSurvivors(ctx, project, state, visible, options);
   drawTravelPath(ctx, project, state);
   drawPois(ctx, project, state, visible, options);
   drawVehicle(ctx, project, state, visible, options);
@@ -281,6 +282,55 @@ export const BASE_STRUCTURE_SLOTS = Object.freeze({
   radio: { angle: Math.PI * 1.78, distance: 1.32 },
   watchtower: { angle: Math.PI * 0.25, distance: 1 }
 });
+
+const NPC_ATLAS_BY_ROLE = Object.freeze({ guard: "npc-guard", scout: "npc-guard", medic: "npc-medic" });
+
+/**
+ * Patrouille décorative du survivant n°index : va-et-vient sur un arc de
+ * l'enceinte, avec pauses naturelles quand la vitesse s'annule.
+ * @param {number} index
+ * @param {number} nowMs
+ */
+export function survivorPatrol(index, nowMs) {
+  const ring = 0.28 + ((index * 0.37) % 0.42);
+  const centerAngle = index * 2.399963;
+  const omega = (Math.PI * 2) / (9000 + (index % 3) * 1700);
+  const phase = nowMs * omega + index * 1.7;
+  const swing = 0.55;
+  const angle = centerAngle + swing * Math.sin(phase);
+  const angularSpeed = swing * Math.cos(phase);
+  // Tangente au cercle dans le sens du déplacement ; 0 = nord (haut de l'écran).
+  const tangent = angle + (angularSpeed >= 0 ? Math.PI / 2 : -Math.PI / 2);
+  return {
+    x: Math.cos(angle) * ring,
+    y: Math.sin(angle) * ring,
+    heading: tangent + Math.PI / 2,
+    moving: Math.abs(angularSpeed) > swing * 0.3
+  };
+}
+
+function drawBaseSurvivors(ctx, project, state, visible, options) {
+  const roster = Array.isArray(state.base?.roster) ? state.base.roster : [];
+  if (!roster.length) return;
+  const center = project(state.base.pos);
+  if (!center || !visible(center, 220)) return;
+  const east = project(offsetMeters(state.base.pos, state.base.radius, 0));
+  const radius = east ? Math.max(12, Math.hypot(east.x - center.x, east.y - center.y)) : 45;
+  const now = options.reducedMotion ? 0 : animationNow(options);
+  const size = Math.max(22, Math.min(60, radius * 0.66));
+  for (let index = 0; index < Math.min(6, roster.length); index += 1) {
+    const survivor = roster[index];
+    if (survivor?.injured) continue;
+    const patrol = survivorPatrol(index, now);
+    ctx.save();
+    ctx.translate(center.x + patrol.x * radius, center.y + patrol.y * radius);
+    drawSpriteFrame(ctx, NPC_ATLAS_BY_ROLE[survivor?.role] ?? "npc-worker", patrol.moving ? "walk" : "idle", patrol.heading, now + index * 377, {
+      displaySize: size,
+      reducedMotion: options.reducedMotion
+    });
+    ctx.restore();
+  }
+}
 
 function drawBaseStructures(ctx, structures, radius) {
   const baseSize = Math.max(18, Math.min(62, radius * 0.52));
