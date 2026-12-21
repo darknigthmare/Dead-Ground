@@ -79,6 +79,11 @@ def jobs():
     for name, desc in P.SKY_13.items():
         yield name, "1536x1024", "medium", desc
     yield "sky-skyline", "1536x1024", "high", P.SKYLINE_13
+    # lot 17 : sol vectoriel et arbres de la vue immersive
+    for name, desc in P.GROUND_17.items():
+        yield name, "1024x1024", "medium", f"{desc} {P.STYLE} No text."
+    for name, desc in P.TREES_17.items():
+        yield name, "1024x1536", "high", f"{P.TREE} {desc}"
 
 
 def generate(out: Path, name: str, size: str, quality: str, prompt: str) -> str:

@@ -65,6 +65,12 @@ const APP_SHELL = [
   "./src/assets/sprites/up-alpha.webp",
   "./src/assets/visuals/sky-clouds.webp",
   "./src/assets/visuals/sky-skyline.webp",
+  "./src/assets/sprites/up-tree-plane.webp",
+  "./src/assets/sprites/up-tree-pine.webp",
+  "./src/assets/sprites/up-tree-bare.webp",
+  "./src/assets/textures/tex-grass.webp",
+  "./src/assets/textures/tex-paving.webp",
+  "./src/assets/textures/tex-water.webp",
   "./src/assets/visuals/survivor-07.webp",
   "./src/assets/visuals/survivor-08.webp",
   "./src/assets/visuals/survivor-09.webp",
@@ -222,7 +228,8 @@ const APP_SHELL = [
   "./src/immersive.js",
   "./src/immersive-gl.js",
   "./src/elevation.js",
-  "./src/buildings.js"
+  "./src/buildings.js",
+  "./src/ground.js"
 ];
 
 self.addEventListener("install", (event) => {

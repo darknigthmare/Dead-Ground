@@ -274,6 +274,8 @@ export class ImmersiveGL {
     /** @type {Map<string, WebGLTexture>} */
     this.textures = new Map();
     this.lost = false;
+    this.frame = 0;
+    this.groundKey = "";
     canvas.addEventListener("webglcontextlost", (event) => {
       event.preventDefault();
       this.lost = true;
@@ -354,8 +356,14 @@ export class ImmersiveGL {
     // Sol drapé.
     gl.bindTexture(gl.TEXTURE_2D, this.groundTexture);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, scene.ground);
-    this.clampLinear();
+    // Le grand sol (loin) n'est renvoyé qu'au changement de vue ou une image sur
+    // trois : ses animations lointaines peuvent attendre, le sol fin proche non.
+    this.frame += 1;
+    if (this.groundKey !== scene.terrainKey || !scene.detail || this.frame % 3 === 0) {
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, scene.ground);
+      this.clampLinear();
+      this.groundKey = scene.terrainKey;
+    }
     if (this.terrainKey !== scene.terrainKey) {
       const grid = scene.terrainGrid();
       gl.bindBuffer(gl.ARRAY_BUFFER, this.terrainBuffer);
@@ -476,7 +484,8 @@ export class ImmersiveGL {
         quad(points);
         gl.enable(gl.DEPTH_TEST);
       }
-      gl.uniform1f(u.uAlpha, 1);
+      // Un arbre entre la caméra et le survivant devient translucide.
+      gl.uniform1f(u.uAlpha, figure.tree && figure.y > camera.anchorY + 4 ? 0.4 : 1);
       quad(points);
     }
     this.unbind(this.sprites);

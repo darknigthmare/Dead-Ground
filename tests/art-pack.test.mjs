@@ -72,8 +72,8 @@ test("les fichiers du pack existent, sont des WebP légers et sont tous mis en c
     total += size;
     assert.ok(worker.includes(`"${assetPath}"`), `${assetPath} absent du shell PWA`);
   }
-  // 2,9 Mo de pack 2D + ~1,1 Mo de figurines et de ciel pour la vue immersive.
-  assert.ok(total < 4_100_000, `poids total du pack ${total}`);
+  // 2,9 Mo de pack 2D + ~1,1 Mo de figurines et de ciel + ~0,25 Mo de sol et d'arbres (vue immersive).
+  assert.ok(total < 4_400_000, `poids total du pack ${total}`);
 });
 
 test("les icônes restent décoratives et gardent le glyphe historique en secours", () => {

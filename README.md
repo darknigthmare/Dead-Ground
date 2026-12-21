@@ -97,7 +97,7 @@ Sans clé Google, le jeu utilise OpenStreetMap si l’option **Carte OpenStreetM
 - les tuiles `tile.openstreetmap.org` visibles sont dessinées sous la couche tactique, teintées et assombries ; elles ne sont ni préchargées ni mises en cache hors du navigateur ;
 - la recherche d’adresse passe par Nominatim, seulement à la demande ;
 - au lancement d’une partie, une seule requête Overpass (avec miroirs de secours) cherche magasins, pharmacies, cliniques, police, stations, écoles, quincailleries et sites militaires dans 1 500 m ; jusqu’à vingt deviennent des lieux de jeu (`source: "openstreetmap"`) ;
-- en vue immersive, les tuiles d’altitude Terrarium (AWS, zoom 13) et une requête Overpass des bâtiments dans 900 m sont chargées, puis rechargées quand le survivant s’éloigne de plus de 400 m ;
+- en vue immersive, les tuiles d’altitude Terrarium (AWS, zoom 13) et deux requêtes Overpass (bâtiments ; voies, surfaces et arbres) dans 900 m sont chargées, puis rechargées quand le survivant s’éloigne de plus de 400 m ;
 - l’attribution « © contributeurs OpenStreetMap » (ODbL) reste visible en bas à droite.
 
 Si Overpass ne répond pas, les lieux restants sont générés procéduralement. Décocher l’option revient au terrain procédural hors ligne.
@@ -180,7 +180,7 @@ Le détail des restrictions et du diagnostic se trouve dans [`GOOGLE_MAPS_SETUP.
 | Tourner la caméra immersive | glisser dans le ciel ; boussole = retour au nord | `Q` / `E` |
 | Rapprocher / éloigner la caméra (ou zoomer la carte) | molette ; pincer à deux doigts | — |
 
-La **vue immersive** (OpenStreetMap ou terrain de secours) incline le sol comme une caméra placée derrière le survivant : ciel qui suit l’heure et la météo (soleil, lune, étoiles, nuages, orage), silhouette lointaine du quartier, survivant et infectés debout qui marchent. Le choix est mémorisé dans les paramètres locaux, hors sauvegarde. Avec OpenStreetMap et WebGL, le sol suit le **relief réel** (altitudes Terrarium, échelle 1:1, ombrage) et les **bâtiments OSM** sont extrudés à leur hauteur réelle (`height`, `building:levels`, sinon hauteur typique du type) : fenêtres éclairées la nuit, bâtiments proches translucides, silhouette du survivant visible derrière un mur. Tout est à l'échelle réelle : survivant de 1,8 m, infectés de 1,75 à 2,7 m, épaves, icônes et effets ramenés en mètres, caméra à 10 m derrière le survivant (4 à 140 m à la molette ou au pincement) ; un sol fin de 73 m autour de lui garde les détails nets. Sans WebGL, ou sur le terrain hors ligne, le sol reste plat. Avec Google Maps, la vue carte reste seule disponible.
+La **vue immersive** (OpenStreetMap ou terrain de secours) incline le sol comme une caméra placée derrière le survivant : ciel qui suit l’heure et la météo (soleil, lune, étoiles, nuages, orage), silhouette lointaine du quartier, survivant et infectés debout qui marchent. Le choix est mémorisé dans les paramètres locaux, hors sauvegarde. Avec OpenStreetMap et WebGL, le sol suit le **relief réel** (altitudes Terrarium, échelle 1:1, ombrage) et les **bâtiments OSM** sont extrudés à leur hauteur réelle (`height`, `building:levels`, sinon hauteur typique du type) : fenêtres éclairées la nuit, bâtiments proches translucides, silhouette du survivant visible derrière un mur. Tout est à l'échelle réelle : survivant de 1,8 m, infectés de 1,75 à 2,7 m, épaves, icônes et effets ramenés en mètres, caméra à 10 m derrière le survivant (4 à 140 m à la molette ou au pincement) ; un sol fin de 73 m autour de lui garde les détails nets. Le sol est redessiné d'après OpenStreetMap : chaussées à leur largeur réelle (`width`, `lanes`), trottoirs, bordures et marquages, places piétonnes dallées, parcs, bois et eau texturés, emprises des bâtiments, et vrais arbres (isolés, alignements, bois) debout à leur hauteur ; les tuiles ne restent visibles qu'au-delà, sans noms de rues géants. Sans WebGL, ou sur le terrain hors ligne, le sol reste plat. Avec Google Maps, la vue carte reste seule disponible.
 
 Sur mobile, le bouton **Gestion** ouvre les panneaux Base, Expéditions, Survivants, Atelier, Recherche, Missions et Journal.
 
@@ -239,6 +239,7 @@ src/maps/osm-map.js         tuiles OpenStreetMap sur le terrain de secours
 src/osm.js                  tuiles, Nominatim, Overpass, normalisation des lieux OSM
 src/elevation.js            altitudes Terrarium (décodage, échantillonnage bilinéaire)
 src/buildings.js            bâtiments OSM : hauteurs, empreintes, triangulation, maillage
+src/ground.js               sol OSM : voies, trottoirs, surfaces et arbres en mètres
 src/immersive-gl.js         rendu WebGL du relief, des bâtiments et des figurines
 src/ui.js                   HUD, panneaux et fenêtres modales
 src/visuals.js              registre et attribution stable des visuels originaux

@@ -674,6 +674,18 @@ def main() -> None:
         save_webp(skyline, ASSETS / "visuals" / "sky-skyline.webp", 84)
         print("batch13 ok", skyline.size)
 
+    if wanted("batch17"):
+        # Sol vectoriel de la vue immersive (herbe, dalles, eau) et arbres debout.
+        for name in P.GROUND_17:
+            save_webp(make_seamless(Image.open(raw / f"{name}.png"), 512), ASSETS / "textures" / f"{name}.webp", 80)
+        for name in P.TREES_17:
+            tree = trim(strong_despill(clean_hidden_rgb(key_magenta(Image.open(raw / f"{name}.png")))), 2)
+            scale = 512 / tree.height
+            tree = tree.resize((max(1, round(tree.width * scale)), 512), Image.LANCZOS)
+            save_webp(tree, ASSETS / "sprites" / f"{name}.webp", 84)
+            print("tree", name, tree.size)
+        print("batch17 ok")
+
 
 if __name__ == "__main__":
     main()

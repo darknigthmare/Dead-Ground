@@ -23,7 +23,7 @@ export const MAP_ART = Object.freeze({
 
 export const FX_ART = names("fx-", "fx", ["muzzle", "smoke", "acid", "spark", "stain", "blast", "lightning", "dust", "glow", "crow-up", "crow-down", "footprints", "tyre"]);
 
-export const TEXTURE_ART = names("tex-", "textures", ["ground", "asphalt", "roof", "tiles", "rubble", "fog", "rain"]);
+export const TEXTURE_ART = names("tex-", "textures", ["ground", "asphalt", "roof", "tiles", "rubble", "fog", "rain", "grass", "paving", "water"]);
 
 export const ICON_ART = Object.freeze({
   resources: names("res-", "icons", ["food", "water", "wood", "metal", "ammo", "medicine", "fuel", "parts", "intel"]),
@@ -93,6 +93,8 @@ export const UPRIGHT_CLIPS = Object.freeze({
   walk: Object.freeze({ row: 1, frames: 8, fps: 10 })
 });
 export const SKY_ART = names("sky-", "visuals", ["clouds", "skyline"]);
+// Arbres debout de la vue immersive (sol réel OSM), 512 px de haut, pied en bas au centre.
+export const TREE_ART = names("up-tree-", "sprites", ["plane", "pine", "bare"]);
 
 export const ART_ASSET_PATHS = Object.freeze([
   ...Object.values(PROP_ART),
@@ -109,7 +111,8 @@ export const ART_ASSET_PATHS = Object.freeze([
   ...Object.values(STRUCTURE_MAP_ART),
   ...Object.values(EVENT_ART),
   ...Object.values(UPRIGHT_ART),
-  ...Object.values(SKY_ART)
+  ...Object.values(SKY_ART),
+  ...Object.values(TREE_ART)
 ]);
 
 /**
@@ -144,7 +147,7 @@ export function artImage(src) {
 }
 
 export function preloadMapArt() {
-  for (const src of [...Object.values(PROP_ART), ...Object.values(MAP_ART), ...Object.values(FX_ART), ...Object.values(TEXTURE_ART), ...Object.values(DECOR_ART), ...Object.values(STRUCTURE_MAP_ART), ...Object.values(UPRIGHT_ART), ...Object.values(SKY_ART)]) {
+  for (const src of [...Object.values(PROP_ART), ...Object.values(MAP_ART), ...Object.values(FX_ART), ...Object.values(TEXTURE_ART), ...Object.values(DECOR_ART), ...Object.values(STRUCTURE_MAP_ART), ...Object.values(UPRIGHT_ART), ...Object.values(SKY_ART), ...Object.values(TREE_ART)]) {
     artImage(src);
   }
 }

@@ -348,3 +348,23 @@ SKYLINE_13 = (
     "houses, bare trees, a water tower, power pylons, a few smoke columns, all as dark muted olive-charcoal silhouettes "
     "in the bottom third of the image, flat atmospheric haze, nothing in the upper two thirds. " + CHROMA
 )
+
+# ---------------------------------------------------------------- lot 17 : sol vectoriel et arbres
+
+GROUND_17 = {
+    "tex-grass": "Seamless tileable texture seen from directly above: neglected city park lawn, uneven olive and yellowed grass with a few clover patches and fallen leaves. Even lighting, no objects, fills the whole frame edge to edge.",
+    "tex-paving": "Seamless tileable texture seen from directly above: worn grey concrete sidewalk slabs in a regular grid of about four by four slabs, hairline cracks, dust and small stains. Even lighting, fills the whole frame edge to edge.",
+    "tex-water": "Seamless tileable texture seen from directly above: dark murky still harbour water, deep blue-green with faint ripples and soft highlights. Even lighting, fills the whole frame edge to edge.",
+}
+
+TREE = (
+    "Single full tree standing upright for a third-person tilted game camera, seen from the side with the camera "
+    "slightly above (about 20 degrees), whole tree from roots to crown centered with generous empty margin, trunk "
+    "base near the bottom center, uniform soft light, no cast shadow, no ground, no grass, no scenery. " + STYLE + " " + CHROMA
+)
+
+TREES_17 = {
+    "up-tree-plane": "Subject: a tall Mediterranean plane tree (platanus) with a mottled grey-olive trunk and a broad dusty green crown.",
+    "up-tree-pine": "Subject: an umbrella stone pine with a slender leaning reddish trunk and a flat wide dark green crown.",
+    "up-tree-bare": "Subject: a dead leafless deciduous tree with twisted bare grey branches.",
+}

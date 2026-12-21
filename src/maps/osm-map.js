@@ -12,6 +12,16 @@ import {
 } from "../osm.js";
 import { ElevationSampler } from "../elevation.js";
 import { buildingsNeedRefresh, fetchBuildings } from "../buildings.js";
+import { fetchGround, roadGroups } from "../ground.js";
+import { artImage, TEXTURE_ART, TREE_ART } from "../art.js";
+import { localMeters } from "../geo.js";
+
+/** Taille réelle (m) d'une répétition de texture du sol vectoriel. */
+const GROUND_TEXTURE_METERS = Object.freeze({ asphalt: 9, paving: 6, grass: 10, water: 24, ground: 14 });
+/** Couleurs unies des surfaces sans texture dédiée. */
+const AREA_COLORS = Object.freeze({ sand: "#8d8063", rock: "#6c6a62", pitch: "#4f6338" });
+const TREE_FILL = 0.98;
+const MAX_TREE_FIGURES = 220;
 
 // Caméra immersive tournée : jusqu'à ~250 tuiles visibles à la fois.
 const MAX_CACHED_TILES = 384;
@@ -62,6 +72,17 @@ export class OsmMapAdapter extends FallbackMapAdapter {
     this.buildingsLoading = false;
     this.buildingsRetryAt = 0;
     this.buildingsVersion = 0;
+    // Sol réel (voies, surfaces, arbres), chargé avec les bâtiments.
+    /** @type {any} */
+    this.ground = null;
+    this.groundLoading = false;
+    this.groundRetryAt = 0;
+    /** @type {{ version: number, roads: any[], areas: Map<string, Path2D> } | null} */
+    this.groundPaths = null;
+    /** @type {Map<string, CanvasPattern>} */
+    this.meterPatterns = new Map();
+    /** @type {{ version: number, path: Path2D } | null} */
+    this.footprints = null;
     this.onStatus({ provider: "osm", ready: true, label: "OpenStreetMap" });
   }
 
@@ -90,6 +111,164 @@ export class OsmMapAdapter extends FallbackMapAdapter {
         .finally(() => { this.buildingsLoading = false; });
     }
     return this.buildings;
+  }
+
+  /** Sol réel autour du survivant (chargé à la demande, comme les bâtiments). */
+  groundSet() {
+    const center = { ...this.center };
+    if (!this.groundLoading && Date.now() >= this.groundRetryAt && buildingsNeedRefresh(this.ground?.origin, center)) {
+      this.groundLoading = true;
+      fetchGround(center)
+        .then((ground) => {
+          if (this.destroyed) return;
+          this.ground = { ...ground, origin: center, version: (this.ground?.version ?? 0) + 1 };
+          this.terrainVersion += 1;
+        })
+        .catch((error) => {
+          console.warn("Sol OpenStreetMap indisponible.", error);
+          this.groundRetryAt = Date.now() + 60_000;
+        })
+        .finally(() => { this.groundLoading = false; });
+    }
+    return this.ground;
+  }
+
+  /** Motif de texture dont une répétition couvre `meters` mètres (repère en mètres). */
+  meterPattern(ctx, id) {
+    const image = artImage(TEXTURE_ART[id]);
+    if (!image || typeof ctx.createPattern !== "function") return null;
+    let pattern = this.meterPatterns.get(id);
+    if (!pattern) {
+      pattern = ctx.createPattern(image, "repeat");
+      if (!pattern) return null;
+      if (typeof DOMMatrix !== "undefined") pattern.setTransform(new DOMMatrix().scaleSelf(GROUND_TEXTURE_METERS[id] / image.width));
+      this.meterPatterns.set(id, pattern);
+    }
+    return pattern;
+  }
+
+  /** Chemins du sol en mètres autour de l'origine du sol, construits une fois par chargement. */
+  groundPathsFor(ground) {
+    if (this.groundPaths?.version === ground.version) return this.groundPaths;
+    const areas = new Map();
+    for (const area of ground.areas) {
+      let path = areas.get(area.kind);
+      if (!path) areas.set(area.kind, (path = new Path2D()));
+      area.ring.forEach((point, index) => (index ? path.lineTo(point.x, point.y) : path.moveTo(point.x, point.y)));
+      path.closePath();
+    }
+    const roads = roadGroups(ground.roads).map((group) => {
+      const path = new Path2D();
+      for (const road of group.roads) road.points.forEach((point, index) => (index ? path.lineTo(point.x, point.y) : path.moveTo(point.x, point.y)));
+      return { ...group, path };
+    });
+    this.groundPaths = { version: ground.version, roads, areas };
+    return this.groundPaths;
+  }
+
+  /**
+   * Vue immersive : rues, trottoirs, parcs et eau dessinés en vrai sur les
+   * tuiles (repère en mètres), nets de près et sans noms de rues géants.
+   */
+  drawVectorGround(ctx) {
+    const ground = this.groundSet();
+    if (!ground || typeof Path2D === "undefined") return;
+    const paths = this.groundPathsFor(ground);
+    const ppm = this.pixelsPerMeter;
+    const offset = localMeters(this.center, ground.origin);
+    ctx.save();
+    ctx.translate(this.width / 2 + offset.x * ppm, this.height / 2 - offset.y * ppm);
+    ctx.scale(ppm, -ppm);
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    const fill = (kind, style) => {
+      const path = paths.areas.get(kind);
+      if (!path || !style) return;
+      ctx.fillStyle = style;
+      ctx.fill(path);
+    };
+    fill("water", this.meterPattern(ctx, "water") ?? "#1d2b2c");
+    fill("grass", this.meterPattern(ctx, "grass") ?? "#4a5a33");
+    fill("pitch", AREA_COLORS.pitch);
+    fill("wood", this.meterPattern(ctx, "grass") ?? "#3a4a2a");
+    if (paths.areas.has("wood")) {
+      ctx.globalAlpha = 0.35;
+      fill("wood", "#16200f");
+      ctx.globalAlpha = 1;
+    }
+    fill("sand", AREA_COLORS.sand);
+    fill("rock", AREA_COLORS.rock);
+    fill("asphalt", this.meterPattern(ctx, "asphalt") ?? "#3d3f3d");
+    fill("paving", this.meterPattern(ctx, "paving") ?? "#77766f");
+    const asphalt = this.meterPattern(ctx, "asphalt") ?? "#3d3f3d";
+    const paving = this.meterPattern(ctx, "paving") ?? "#77766f";
+    // Trottoirs, bordures, chaussées puis marquages.
+    for (const group of paths.roads) {
+      if (!group.sidewalk) continue;
+      ctx.strokeStyle = paving;
+      ctx.lineWidth = group.width + 4.4;
+      ctx.stroke(group.path);
+    }
+    for (const group of paths.roads) {
+      if (!group.sidewalk) continue;
+      ctx.strokeStyle = "rgba(24,24,22,.85)";
+      ctx.lineWidth = group.width + 0.5;
+      ctx.stroke(group.path);
+    }
+    for (const group of paths.roads) {
+      ctx.strokeStyle = group.surface === "asphalt" ? asphalt : group.surface === "paving" ? paving : "#6e5f45";
+      ctx.lineWidth = group.width;
+      ctx.stroke(group.path);
+    }
+    ctx.setLineDash([3, 6]);
+    ctx.strokeStyle = "rgba(214,208,182,.5)";
+    ctx.lineWidth = 0.16;
+    for (const group of paths.roads) if (group.marking) ctx.stroke(group.path);
+    ctx.setLineDash([]);
+    ctx.restore();
+    this.drawFootprints(ctx);
+  }
+
+  /** Emprises des bâtiments au sol (sous les murs 3D, visibles à travers la découpe). */
+  drawFootprints(ctx) {
+    const buildings = this.buildings;
+    if (!buildings?.list?.length) return;
+    if (this.footprints?.version !== buildings.version) {
+      const path = new Path2D();
+      for (const building of buildings.list) {
+        building.footprint.forEach((point, index) => (index ? path.lineTo(point.x, point.y) : path.moveTo(point.x, point.y)));
+        path.closePath();
+      }
+      this.footprints = { version: buildings.version, path };
+    }
+    const path = this.footprints?.path;
+    if (!path) return;
+    const ppm = this.pixelsPerMeter;
+    const offset = localMeters(this.center, buildings.origin);
+    ctx.save();
+    ctx.translate(this.width / 2 + offset.x * ppm, this.height / 2 - offset.y * ppm);
+    ctx.scale(ppm, -ppm);
+    ctx.fillStyle = "#2b2a27";
+    ctx.fill(path);
+    ctx.restore();
+  }
+
+  /** Arbres réels proches du survivant, en panneaux debout (pixels du sol, à appeler dans withGroundView). */
+  groundFigures() {
+    const ground = this.ground;
+    if (!ground?.trees?.length || !this.camera) return [];
+    const ppm = this.pixelsPerMeter;
+    const offset = localMeters(this.center, ground.origin);
+    const figures = [];
+    for (const tree of ground.trees) {
+      const east = offset.x + tree.x;
+      const north = offset.y + tree.y;
+      const point = this.rotateAboutAnchor(this.width / 2 + east * ppm, this.height / 2 - north * ppm, -this.bearing);
+      if (point.x < -60 || point.y < -60 || point.x > this.width + 60 || point.y > this.height + 60) continue;
+      figures.push({ distance: Math.hypot(point.x - this.camera.anchorX, point.y - this.camera.anchorY), tree: tree.kind, id: tree.id, x: point.x, y: point.y, height: (tree.height * ppm) / TREE_FILL });
+    }
+    figures.sort((a, b) => a.distance - b.distance);
+    return figures.slice(0, MAX_TREE_FIGURES);
   }
 
   async geocode(query) {
@@ -126,6 +305,7 @@ export class OsmMapAdapter extends FallbackMapAdapter {
       }
     }
     ctx.restore();
+    if (this.camera) this.drawVectorGround(ctx);
     if (drawn > 0) {
       ctx.fillStyle = "rgba(14, 22, 15, .22)";
       ctx.fillRect(0, 0, this.width, this.height);

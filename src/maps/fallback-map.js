@@ -4,7 +4,7 @@ import {
   localMeters
 } from "../geo.js";
 import { stableNoise } from "../rng.js";
-import { artImage, TEXTURE_ART } from "../art.js";
+import { artImage, TEXTURE_ART, TREE_ART } from "../art.js";
 import { drawImmersiveScene, figureFrame, skyColors } from "../immersive.js";
 import { ImmersiveGL, terrainGrid } from "../immersive-gl.js";
 import { buildingMesh } from "../buildings.js";
@@ -27,6 +27,13 @@ const DETAIL_PIXELS_PER_METER = 14;
 
 // Taille réelle couverte par une répétition de texture, en mètres.
 const TEXTURE_METERS = Object.freeze({ ground: 48, asphalt: 14, roof: 22, tiles: 9, rubble: 30 });
+
+/** Image entière d'un arbre, retournée une fois sur deux, assombrie la nuit. */
+function treeFrame(figure, darkness) {
+  const image = artImage(TREE_ART[figure.tree]);
+  if (!image) return null;
+  return { image, sx: 0, sy: 0, sw: image.width, sh: image.height, flip: figure.id % 2 === 1, tint: [0, 0, 0, 0], bright: 1 - darkness * 0.6 };
+}
 
 export class FallbackMapAdapter {
   constructor({ container, center, onClick, onStatus, seed = 1337, reducedMotion = false, immersive = false }) {
@@ -412,6 +419,11 @@ export class FallbackMapAdapter {
     return null;
   }
 
+  /** Décor debout du sol réel (arbres) : le terrain de secours n'en a pas. */
+  groundFigures() {
+    return [];
+  }
+
   /** Bâtiments réels chargés : le terrain de secours n'en a pas. */
   buildingSet() {
     return null;
@@ -451,7 +463,9 @@ export class FallbackMapAdapter {
     // Soleil au sud-ouest, haut : direction vers la lumière (est, nord, haut).
     const sun = [-0.45, -0.55, 0.7];
     const scene = this.withGroundView(() => {
-      for (const figure of billboards) figure.h = heightAt(this.unproject(figure.x, figure.y));
+      // Décor debout du sol réel (arbres) : dessiné en 3D seulement, sans marques.
+      const decor = this.groundFigures();
+      for (const figure of [...billboards, ...decor]) figure.h = heightAt(this.unproject(figure.x, figure.y));
       const lightGround = this.rotateAboutAnchor(sun[0], -sun[1], -this.bearing);
       const anchor = this.rotateAboutAnchor(0, 0, -this.bearing);
       const light = { x: lightGround.x - anchor.x, y: lightGround.y - anchor.y, z: sun[2] };
@@ -470,6 +484,7 @@ export class FallbackMapAdapter {
       const width = this.width;
       const height = this.height;
       return {
+        decor,
         model,
         terrainGrid: () => this.withGroundView(() => terrainGrid(width, height, (gx, gy) => heightAt(this.unproject(gx, gy)), light))
       };
@@ -563,11 +578,11 @@ export class FallbackMapAdapter {
       light: sun,
       night: darkness,
       fog: sky.horizon,
-      figures: billboards,
+      figures: [...billboards, ...scene.decor],
       detail: this.drawDetail(),
       pixelsPerMeter: ppm,
       player: this.playerDisc(billboards, camera, dpr),
-      frameOf: (figure) => figureFrame(figure, state, sceneOptions)
+      frameOf: (figure) => figure.tree ? treeFrame(figure, darkness) : figureFrame(figure, state, sceneOptions)
     });
   }
 
