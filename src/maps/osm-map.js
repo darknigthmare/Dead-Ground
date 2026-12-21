@@ -11,7 +11,8 @@ import {
   worldPixel
 } from "../osm.js";
 
-const MAX_CACHED_TILES = 256;
+// Caméra immersive tournée : jusqu'à ~250 tuiles visibles à la fois.
+const MAX_CACHED_TILES = 384;
 
 /**
  * Étalonnage tactique appliqué une seule fois par tuile (un filtre canvas à
@@ -124,6 +125,8 @@ export class OsmMapAdapter extends FallbackMapAdapter {
     record = { image, graded: null, ready: false, failed: false };
     image.addEventListener("load", () => {
       record.graded = gradeTile(image);
+      // L'original n'est plus utile une fois étalonné : la mémoire reste bornée.
+      if (record.graded) image.removeAttribute("src");
       record.ready = true;
       this.terrainVersion += 1;
     }, { once: true });

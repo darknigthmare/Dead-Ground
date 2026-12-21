@@ -279,7 +279,24 @@ export function frameIndexForClip(clip, nowMs, options = {}) {
   return Math.floor((nowMs / 1000 + offset) * clip.fps) % clip.frames;
 }
 
-export function drawSpriteFrame(ctx, atlasId, clipId, heading, nowMs, options = {}) {
+let currentViewBearing = 0;
+
+/**
+ * Cap de la caméra (0 = nord en haut) pendant le dessin d'une couche : les
+ * caps du monde sont convertis en caps à l'écran.
+ * @param {number} bearing
+ */
+export function setViewBearing(bearing) {
+  currentViewBearing = Number.isFinite(bearing) ? bearing : 0;
+}
+
+/** Cap du monde → cap à l'écran pour la caméra courante. */
+export function viewHeading(heading) {
+  return heading - currentViewBearing;
+}
+
+export function drawSpriteFrame(ctx, atlasId, clipId, worldHeading, nowMs, options = {}) {
+  const heading = Number.isFinite(worldHeading) ? viewHeading(worldHeading) : worldHeading;
   const atlas = SPRITE_ATLASES[atlasId];
   const clip = atlas?.clips?.[clipId];
   const record = atlas ? imageRecords.get(atlas.id) : null;

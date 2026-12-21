@@ -455,6 +455,8 @@ function installKeyboardControls() {
       engine.toggleVehicle();
     } else if (key === "c" && !event.repeat) {
       toggleView();
+    } else if (key === "q" || key === "e") {
+      mapAdapter?.rotateBy?.((key === "e" ? 1 : -1) * (Math.PI / 12));
     } else if (key === "a" && !event.repeat) {
       engine.toggleAutoFire();
     } else if (key === "r") {

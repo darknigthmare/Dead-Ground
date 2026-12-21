@@ -78,3 +78,38 @@ test("les figurines debout : dos ou face, marche animée, immobile figée en mou
   assert.equal(uprightFrame({ figure: "runner", moving: true }, 777, 0, true).sx, 0);
   assert.equal(uprightFrame({ figure: "inconnu", moving: false }, 0, 0, false).src, UPRIGHT_ART.walker);
 });
+
+import { setViewBearing, viewHeading } from "../src/sprites.js";
+import { FallbackMapAdapter } from "../src/maps/fallback-map.js";
+
+test("le cap de caméra convertit les caps du monde en caps écran", () => {
+  setViewBearing(Math.PI / 2);
+  assert.equal(viewHeading(Math.PI / 2), 0, "regard vers l'est : un cap est monte à l'écran");
+  setViewBearing(0);
+  assert.equal(viewHeading(1), 1);
+});
+
+test("caméra tournée : projection exacte autour du survivant, aller-retour sans perte", () => {
+  const center = { lat: 45.75, lng: 4.85 };
+  const adapter = Object.create(FallbackMapAdapter.prototype);
+  adapter.camera = immersiveCamera(1440, 1000);
+  adapter.width = adapter.camera.groundWidth;
+  adapter.height = adapter.camera.groundHeight;
+  adapter.pixelsPerMeter = 1.5;
+  adapter.center = center;
+  adapter.bearing = Math.PI / 2;
+  adapter.targetBearing = Math.PI / 2;
+  const north = { lat: center.lat + 0.0005, lng: center.lng };
+  adapter.withGroundView(() => {
+    const player = adapter.project(center);
+    const ahead = adapter.project(north);
+    assert.ok(Math.abs(player.x - adapter.camera.anchorX) < 1e-6 && Math.abs(player.y - adapter.camera.anchorY) < 1e-6);
+    assert.ok(ahead.x < player.x - 40 && Math.abs(ahead.y - player.y) < 1, "regard vers l'est : le nord est à gauche");
+    const back = adapter.unproject(ahead.x, ahead.y);
+    assert.ok(Math.abs(back.lat - north.lat) < 1e-9 && Math.abs(back.lng - north.lng) < 1e-9);
+  });
+  adapter.resetBearing();
+  assert.equal(adapter.targetBearing, 0);
+  adapter.rotateBy(-Math.PI / 12);
+  assert.ok(Math.abs(adapter.targetBearing + Math.PI / 12) < 1e-12);
+});

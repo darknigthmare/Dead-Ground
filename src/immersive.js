@@ -93,7 +93,11 @@ function drawSky(ctx, camera, state, options) {
   // Soleil ou lune, voilés par la météo.
   const body = celestialPosition(state.totalMinutes ?? 0);
   const veil = weather === "storm" || weather === "rain" ? 0.25 : weather === "fog" ? 0.45 : 1;
-  const bx = body.x * camera.width;
+  // Quand la caméra pivote, le soleil et le décor du ciel défilent (champ ≈ 90°).
+  const turn = (options.bearing ?? 0) * (camera.width / (Math.PI / 2));
+  const round = camera.width * 4;
+  let bx = (((body.x * camera.width - turn) % round) + round) % round;
+  if (bx > camera.width * 2.5) bx -= round;
   const by = 18 + body.y * (horizon - 30);
   const radius = body.sun ? 22 : 14;
   const halo = ctx.createRadialGradient(bx, by, 0, bx, by, radius * 5);
@@ -114,7 +118,7 @@ function drawSky(ctx, camera, state, options) {
     const height = horizon * 0.95;
     const width = clouds.width * (height / clouds.height);
     const drift = options.reducedMotion ? 0 : now * 0.006;
-    const offset = -(((drift + (options.parallaxX ?? 0) * 0.15) % width) + width) % width;
+    const offset = -(((drift + (options.parallaxX ?? 0) * 0.15 + turn) % width) + width) % width;
     ctx.globalAlpha = (CLOUD_ALPHA[weather] ?? 0.45) * (1 - colors.darkness * 0.55);
     if (weather === "storm" || weather === "rain" || colors.darkness > 0.5) ctx.filter = "brightness(.55)";
     for (let x = offset; x < camera.width; x += width) ctx.drawImage(clouds, x, horizon * 0.02, width, height);
@@ -141,10 +145,11 @@ function drawSky(ctx, camera, state, options) {
   if (skyline) {
     const height = Math.max(40, camera.height * 0.12);
     const width = skyline.width * (height / skyline.height);
-    const offset = -((((options.parallaxX ?? 0) * 0.4) % width) + width) % width;
+    const scroll = (options.parallaxX ?? 0) * 0.4 + turn;
+    const offset = -((scroll % width) + width) % width;
     ctx.filter = `brightness(${(1 - colors.darkness * 0.7).toFixed(2)})`;
     ctx.globalAlpha = weather === "fog" ? 0.45 : 0.9;
-    const tile = Math.floor(((options.parallaxX ?? 0) * 0.4) / width);
+    const tile = Math.floor(scroll / width);
     for (let x = offset, index = tile; x < camera.width; x += width, index += 1) {
       // Une répétition sur deux en miroir : la répétition se voit moins.
       ctx.save();
@@ -255,7 +260,7 @@ function drawFigures(ctx, camera, figures, state, options) {
  * @param {ReturnType<import("./perspective.js").immersiveCamera>} camera
  * @param {Array<any>} figures
  * @param {any} state
- * @param {{ reducedMotion?: boolean, animationTimeMs?: number, parallaxX?: number }} options
+ * @param {{ reducedMotion?: boolean, animationTimeMs?: number, parallaxX?: number, bearing?: number }} options
  */
 export function drawImmersiveScene(ctx, camera, figures, state, options = {}) {
   ctx.clearRect(0, 0, camera.width, camera.height);

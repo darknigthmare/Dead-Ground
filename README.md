@@ -176,6 +176,7 @@ Le détail des restrictions et du diagnostic se trouve dans [`GOOGLE_MAPS_SETUP.
 | Retour à la base | bouton **Retour** | `R` |
 | Pause / reprise | bouton pause | `Échap` |
 | Vue immersive / vue carte | bouton **3D** / **2D** | `C` |
+| Tourner la caméra immersive | glisser dans le ciel ; boussole = retour au nord | `Q` / `E` |
 
 La **vue immersive** (OpenStreetMap ou terrain de secours) incline le sol comme une caméra placée derrière le survivant : ciel qui suit l’heure et la météo (soleil, lune, étoiles, nuages, orage), silhouette lointaine du quartier, survivant et infectés debout qui marchent. Le choix est mémorisé dans les paramètres locaux, hors sauvegarde. Avec Google Maps, la vue carte reste seule disponible.
 

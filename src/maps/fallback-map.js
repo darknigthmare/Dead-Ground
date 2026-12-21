@@ -34,6 +34,10 @@ export class FallbackMapAdapter {
     this.terrainCtx = null;
     this.terrainKey = "";
     this.uprightDpr = 1;
+    /** Cap de la caméra immersive (0 = regard vers le nord) et cap visé, lissé. */
+    this.bearing = 0;
+    this.targetBearing = 0;
+    this.skyDrag = null;
     this.animationTimeMs = 0;
     /** @type {Map<string, CanvasPattern>} */
     this.patterns = new Map();
@@ -53,9 +57,34 @@ export class FallbackMapAdapter {
     this.upright.className = "map-upright";
     this.upright.setAttribute("aria-hidden", "true");
     this.upright.hidden = true;
-    this.container.replaceChildren(this.canvas, this.upright);
+    // Bande du ciel : glisser horizontalement fait pivoter la caméra autour du survivant.
+    this.skyGrip = document.createElement("div");
+    this.skyGrip.className = "map-sky-grip";
+    this.skyGrip.hidden = true;
+    this.skyGrip.title = "Glisser pour tourner la caméra (Q / E)";
+    this.compass = document.createElement("button");
+    this.compass.type = "button";
+    this.compass.className = "map-compass";
+    this.compass.hidden = true;
+    this.compass.setAttribute("aria-label", "Orienter la caméra vers le nord");
+    this.compass.title = "Caméra vers le nord (Q / E pour tourner)";
+    this.compass.innerHTML = '<span class="map-compass-needle" aria-hidden="true"><b>N</b></span>';
+    this.container.replaceChildren(this.canvas, this.upright, this.skyGrip, this.compass);
     this.ctx = this.canvas.getContext("2d");
     this.uprightCtx = this.upright.getContext("2d");
+    this.compass.addEventListener("click", () => this.resetBearing());
+    this.skyGrip.addEventListener("pointerdown", (event) => {
+      this.skyGrip.setPointerCapture(event.pointerId);
+      this.skyDrag = { x: event.clientX, bearing: this.targetBearing };
+    });
+    this.skyGrip.addEventListener("pointermove", (event) => {
+      if (!this.skyDrag || !this.camera) return;
+      // Le ciel suit le doigt : un écran de large ≈ un demi-tour.
+      this.targetBearing = this.skyDrag.bearing - ((event.clientX - this.skyDrag.x) / this.camera.width) * Math.PI;
+    });
+    const endSkyDrag = () => { this.skyDrag = null; };
+    this.skyGrip.addEventListener("pointerup", endSkyDrag);
+    this.skyGrip.addEventListener("pointercancel", endSkyDrag);
 
     this.boundPointerDown = (event) => this.pointerDown(event);
     this.boundPointerMove = (event) => this.pointerMove(event);
@@ -138,6 +167,9 @@ export class FallbackMapAdapter {
     const camera = this.immersive && this.mode === "game" ? immersiveCamera(width, height) : null;
     this.camera = camera;
     this.upright.hidden = !camera;
+    this.skyGrip.hidden = !camera;
+    this.compass.hidden = !camera;
+    if (camera) this.skyGrip.style.height = `${Math.max(0, Math.round(camera.farEdgeY))}px`;
     this.canvas.classList.toggle("is-tilted", Boolean(camera));
     if (camera) {
       // Le sol, bien plus grand que l'écran, est rendu à 1 px CSS par pixel.
@@ -174,6 +206,26 @@ export class FallbackMapAdapter {
     }
   }
 
+  /** Fait pivoter la caméra immersive (radians, sens horaire). */
+  rotateBy(delta) {
+    if (this.camera && Number.isFinite(delta)) this.targetBearing += delta;
+  }
+
+  /** Revient au nord par le plus court chemin. */
+  resetBearing() {
+    this.targetBearing = Math.round(this.targetBearing / (Math.PI * 2)) * Math.PI * 2;
+  }
+
+  /** Rotation autour du survivant (ancre) dans le canvas du sol. */
+  rotateAboutAnchor(x, y, angle) {
+    if (!this.camera || !angle) return { x, y };
+    const dx = x - this.camera.anchorX;
+    const dy = y - this.camera.anchorY;
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
+    return { x: this.camera.anchorX + dx * cos - dy * sin, y: this.camera.anchorY + dx * sin + dy * cos };
+  }
+
   /** Point écran (coordonnées client) → pixel du sol, ou null au-dessus de l'horizon. */
   groundPoint(clientX, clientY) {
     const rect = this.container.getBoundingClientRect();
@@ -190,13 +242,15 @@ export class FallbackMapAdapter {
 
   project(position) {
     const local = localMeters(this.center, position);
-    return {
+    const point = {
       x: this.width / 2 + local.x * this.pixelsPerMeter,
       y: this.height / 2 - local.y * this.pixelsPerMeter
     };
+    return this.camera && this.bearing ? this.rotateAboutAnchor(point.x, point.y, -this.bearing) : point;
   }
 
-  unproject(x, y) {
+  unproject(screenX, screenY) {
+    const { x, y } = this.camera && this.bearing ? this.rotateAboutAnchor(screenX, screenY, this.bearing) : { x: screenX, y: screenY };
     const localX = (x - this.width / 2) / this.pixelsPerMeter;
     const localY = -(y - this.height / 2) / this.pixelsPerMeter;
     return latLngFromLocalMeters(this.center, localX, localY);
@@ -233,6 +287,11 @@ export class FallbackMapAdapter {
 
   renderImmersive() {
     const camera = this.camera;
+    const turn = this.targetBearing - this.bearing;
+    this.bearing = this.reducedMotion || Math.abs(turn) < 0.002 ? this.targetBearing : this.bearing + turn * 0.2;
+    const needle = `rotate(${(-this.bearing).toFixed(3)}rad)`;
+    const needleElement = /** @type {HTMLElement} */ (this.compass.firstElementChild);
+    if (needleElement && needleElement.style.transform !== needle) needleElement.style.transform = needle;
     /** @type {Array<any>} */
     const billboards = [];
     this.withGroundView(() => {
@@ -248,7 +307,8 @@ export class FallbackMapAdapter {
           clear: false,
           reducedMotion: this.reducedMotion,
           animationTimeMs: this.animationTimeMs,
-          billboards
+          billboards,
+          bearing: this.bearing
         }
       );
     });
@@ -257,7 +317,8 @@ export class FallbackMapAdapter {
     drawImmersiveScene(this.uprightCtx, camera, billboards, this.snapshot, {
       reducedMotion: this.reducedMotion,
       animationTimeMs: this.animationTimeMs,
-      parallaxX: localMeters(this.origin, this.center).x * this.pixelsPerMeter
+      parallaxX: localMeters(this.origin, this.center).x * this.pixelsPerMeter,
+      bearing: this.bearing
     });
   }
 
@@ -266,7 +327,8 @@ export class FallbackMapAdapter {
    * les textures ou les tuiles changent, puis recopié à chaque image.
    */
   drawTerrain() {
-    const key = [this.center?.lat, this.center?.lng, this.pixelsPerMeter, this.width, this.height, this.dpr, this.patterns?.size, this.terrainVersion].join("|");
+    const bearing = this.camera ? this.bearing : 0;
+    const key = [this.center?.lat, this.center?.lng, this.pixelsPerMeter, this.width, this.height, this.dpr, this.patterns?.size, this.terrainVersion, bearing.toFixed(4)].join("|");
     if (!this.terrainCanvas && typeof document !== "undefined") {
       this.terrainCanvas = document.createElement("canvas");
       this.terrainCtx = this.terrainCanvas.getContext("2d");
@@ -281,12 +343,41 @@ export class FallbackMapAdapter {
         this.terrainCanvas.height = this.canvas.height;
       }
       const target = this.ctx;
+      const size = { width: this.width, height: this.height };
+      const center = this.center;
       this.ctx = this.terrainCtx;
       try {
         this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+        if (bearing) {
+          // Caméra tournée : le terrain nord en haut est dessiné pivoté autour du
+          // survivant, sur un cadre élargi qui couvre tout le trapèze visible.
+          const camera = this.camera;
+          this.ctx.clearRect(0, 0, size.width, size.height);
+          const covered = [[0, camera.farEdgeY], [camera.width, camera.farEdgeY], [camera.width, camera.height], [0, camera.height]]
+            .map(([x, y]) => screenToGround(camera, x, y))
+            .map((point) => this.rotateAboutAnchor(point.x, point.y, bearing));
+          const left = Math.min(...covered.map((point) => point.x)) - 48;
+          const top = Math.min(...covered.map((point) => point.y)) - 48;
+          const right = Math.max(...covered.map((point) => point.x)) + 48;
+          const bottom = Math.max(...covered.map((point) => point.y)) + 48;
+          this.ctx.translate(camera.anchorX, camera.anchorY);
+          this.ctx.rotate(-bearing);
+          this.ctx.translate(-camera.anchorX + left, -camera.anchorY + top);
+          // Le terrain est centré sur son cadre : on recentre la vue sur ce cadre.
+          this.center = latLngFromLocalMeters(
+            center,
+            ((left + right) / 2 - size.width / 2) / this.pixelsPerMeter,
+            -((top + bottom) / 2 - size.height / 2) / this.pixelsPerMeter
+          );
+          this.width = right - left;
+          this.height = bottom - top;
+        }
         this.drawProceduralTerrain();
       } finally {
         this.ctx = target;
+        this.width = size.width;
+        this.height = size.height;
+        this.center = center;
       }
       this.terrainKey = key;
     }
@@ -458,8 +549,12 @@ export class FallbackMapAdapter {
     const from = this.groundPoint(this.pointerStart.x, this.pointerStart.y);
     const to = this.groundPoint(event.clientX, event.clientY);
     if (!from || !to) return;
-    const east = -(to.x - from.x) / this.pixelsPerMeter;
-    const north = (to.y - from.y) / this.pixelsPerMeter;
+    // Caméra tournée : le geste est ramené dans le repère nord en haut.
+    const turn = this.camera ? this.bearing : 0;
+    const dx = (to.x - from.x) * Math.cos(turn) - (to.y - from.y) * Math.sin(turn);
+    const dy = (to.x - from.x) * Math.sin(turn) + (to.y - from.y) * Math.cos(turn);
+    const east = -dx / this.pixelsPerMeter;
+    const north = dy / this.pixelsPerMeter;
     this.center = latLngFromLocalMeters(this.centerStart, east, north);
   }
 

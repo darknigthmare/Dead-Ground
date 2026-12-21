@@ -3,6 +3,8 @@ import { distanceMeters, latLngFromLocalMeters, localMeters, offsetMeters } from
 import { artImage, DECOR_ART, FX_ART, ICON_ART, MAP_ART, PROP_ART, STRUCTURE_MAP_ART, TEXTURE_ART } from "./art.js";
 import { DECOR_CELL_METERS, decorAt } from "./decor.js";
 import {
+  setViewBearing,
+  viewHeading,
   drawSpriteFrame,
   smoothedHeading,
   stableAnimationOffset,
@@ -41,6 +43,15 @@ export function drawGameOverlay(ctx, project, state, viewport, options = {}) {
   const visible = (point, padding = 70) =>
     point && point.x >= -padding && point.y >= -padding && point.x <= width + padding && point.y <= height + padding;
 
+  setViewBearing(options.bearing ?? 0);
+  try {
+    drawWorld(ctx, project, state, viewport, options, visible);
+  } finally {
+    setViewBearing(0);
+  }
+}
+
+function drawWorld(ctx, project, state, viewport, options, visible) {
   drawWeatherBackdrop(ctx, state, viewport, options);
   drawDecor(ctx, project, state, viewport);
   drawTrails(ctx, project, state, options);
@@ -162,7 +173,8 @@ function drawNightLighting(ctx, project, state, viewport, options) {
     lights.push({ x: player.x, y: player.y, radius: 95 * scale, strength: 1 });
     if (state.player.health > 0) {
       const reach = 230 * scale;
-      lights.push({ x: player.x + Math.sin(heading) * reach * .55, y: player.y - Math.cos(heading) * reach * .55, radius: reach * .62, strength: .85 });
+      const lamp = viewHeading(heading);
+      lights.push({ x: player.x + Math.sin(lamp) * reach * .55, y: player.y - Math.cos(lamp) * reach * .55, radius: reach * .62, strength: .85 });
     }
   }
   const base = project(state.base.pos);
@@ -409,7 +421,7 @@ function drawTrails(ctx, project, state, options) {
     ctx.globalAlpha = Math.max(0, fade) * 0.55;
     ctx.save();
     ctx.translate(point.x, point.y);
-    ctx.rotate(mark.heading);
+    ctx.rotate(viewHeading(mark.heading));
     ctx.drawImage(image, -size / 2, -size / 2, size, size);
     ctx.restore();
   }
@@ -732,7 +744,7 @@ function drawZombies(ctx, project, state, visible, options) {
       options.billboards.push({
         id: zombie.id, figure: zombie.type, x: point.x, y: point.y, height: displaySize * 1.7,
         moving: clip === "move" || clip === "attack", fast: zombie.type === "runner" || clip === "attack",
-        heading, hurt: clip === "hurt", boss: Boolean(config.boss), front: true,
+        heading: viewHeading(heading), hurt: clip === "hurt", boss: Boolean(config.boss), front: true,
         health: healthBar ? Math.max(0, zombie.health / zombie.maxHealth) : null
       });
       continue;
@@ -756,7 +768,7 @@ function drawZombies(ctx, project, state, visible, options) {
       shadowBlur: config.boss ? 15 : 6
     });
     if (!spriteDrawn) {
-      ctx.rotate(heading);
+      ctx.rotate(viewHeading(heading));
       ctx.shadowColor = config.boss ? "rgba(255,34,61,.9)" : "rgba(0,0,0,.8)";
       ctx.shadowBlur = config.boss ? 18 : 7;
       ctx.fillStyle = zombie.wave && zombie.type === "walker" ? "#ff3948" : typeColors[zombie.type] ?? "#c5303b";
@@ -834,7 +846,7 @@ function drawVehicle(ctx, project, state, visible, options) {
     shadowBlur: 8
   });
   if (!spriteDrawn) {
-    ctx.rotate(heading);
+    ctx.rotate(viewHeading(heading));
     drawVehicleFallback(ctx, conditionRatio, 0.72);
   }
   ctx.restore();
@@ -887,8 +899,8 @@ function drawPlayer(ctx, project, state, visible, options) {
     // Le survivant est vu de dos quand il s'éloigne de la caméra (vers le nord).
     options.billboards.push({
       id: "player", figure: "player", x: point.x, y: point.y, height: 48 * scale * 1.75,
-      moving: clip === "walk" || clip === "sprint", fast: clip === "sprint", heading,
-      hurt: clip === "hurt", boss: false, front: Math.cos(heading) < -0.2, health: null, player: true
+      moving: clip === "walk" || clip === "sprint", fast: clip === "sprint", heading: viewHeading(heading),
+      hurt: clip === "hurt", boss: false, front: Math.cos(viewHeading(heading)) < -0.2, health: null, player: true
     });
     spriteDrawn = true;
   } else if (useVehicle) {
@@ -919,7 +931,7 @@ function drawPlayer(ctx, project, state, visible, options) {
     });
   }
   if (!spriteDrawn) {
-    ctx.rotate(useVehicle ? state.vehicle.heading ?? state.player.heading ?? 0 : heading);
+    ctx.rotate(viewHeading(useVehicle ? state.vehicle.heading ?? state.player.heading ?? 0 : heading));
     ctx.shadowColor = useVehicle ? "rgba(108,167,255,.9)" : "rgba(216,255,122,.8)";
     ctx.shadowBlur = 12;
     ctx.fillStyle = useVehicle ? "#80b5ff" : COLORS.player;
