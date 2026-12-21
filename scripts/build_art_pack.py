@@ -592,6 +592,11 @@ def main() -> None:
             save_webp(canvas, ASSETS / "fx" / f"{name}.webp", 90)
         print("batch10 ok")
 
+    if wanted("batch11"):
+        for name in P.TRACKS_11:
+            save_webp(fit(strong_despill(clean_hidden_rgb(key_magenta(Image.open(raw / f"{name}.png")))), 96, 0.94), ASSETS / "fx" / f"{name}.webp", 88)
+        print("batch11 ok")
+
 
 if __name__ == "__main__":
     main()

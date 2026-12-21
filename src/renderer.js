@@ -43,6 +43,7 @@ export function drawGameOverlay(ctx, project, state, viewport, options = {}) {
 
   drawWeatherBackdrop(ctx, state, viewport);
   drawDecor(ctx, project, state, viewport);
+  drawTrails(ctx, project, state, options);
   drawBase(ctx, project, state, visible);
   drawBaseSurvivors(ctx, project, state, visible, options);
   drawTravelPath(ctx, project, state);
@@ -53,6 +54,7 @@ export function drawGameOverlay(ctx, project, state, viewport, options = {}) {
   drawEffects(ctx, project, state, visible);
   drawPlayer(ctx, project, state, visible, options);
   drawNightLighting(ctx, project, state, viewport, options);
+  drawInfectedEyes(ctx, state);
   drawCrows(ctx, state, viewport, options);
   drawWeatherForeground(ctx, state, viewport);
 }
@@ -326,6 +328,23 @@ function drawBase(ctx, project, state, visible) {
     ctx.beginPath();
     ctx.arc(0, 0, radius * 1.28 * pulse, 0, Math.PI * 2);
     ctx.stroke();
+    // Gyrophares : deux faisceaux rouges tournants pendant la vague.
+    const spin = performanceNow() * 0.0032;
+    const reach = radius * 2.4;
+    ctx.globalCompositeOperation = "lighter";
+    for (const offset of [0, Math.PI]) {
+      const angle = spin + offset;
+      const beam = ctx.createRadialGradient(0, 0, radius * 0.2, 0, 0, reach);
+      beam.addColorStop(0, "rgba(255,60,70,.32)");
+      beam.addColorStop(1, "rgba(255,60,70,0)");
+      ctx.fillStyle = beam;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.arc(0, 0, reach, angle - 0.22, angle + 0.22);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.globalCompositeOperation = "source-over";
   }
   ctx.restore();
 }
@@ -339,6 +358,61 @@ export const BASE_STRUCTURE_SLOTS = Object.freeze({
   radio: { angle: Math.PI * 1.78, distance: 1.32 },
   watchtower: { angle: Math.PI * 0.25, distance: 1 }
 });
+
+// Traces de pas et de pneus : mémoire visuelle de courte durée, jamais sauvegardée.
+const TRAIL_LIFETIME_MS = 22_000;
+const TRAIL_LIMIT = 60;
+const trail = { key: "", marks: [] };
+
+/**
+ * Ajoute une trace quand l'acteur a parcouru assez de distance ; purge les vieilles.
+ * @param {{ key: string, marks: Array<{ pos: {lat:number,lng:number}, heading: number, tyre: boolean, at: number }> }} memory
+ * @param {{lat:number,lng:number}} pos
+ * @param {number} heading
+ * @param {boolean} tyre
+ * @param {number} now
+ */
+export function recordTrail(memory, pos, heading, tyre, now) {
+  const last = memory.marks.at(-1);
+  const spacing = tyre ? 3.2 : 1.8;
+  if (!last || distanceMeters(last.pos, pos) >= spacing || last.tyre !== tyre) {
+    if (!last || distanceMeters(last.pos, pos) < 40) memory.marks.push({ pos: { ...pos }, heading, tyre, at: now });
+    else memory.marks = [{ pos: { ...pos }, heading, tyre, at: now }];
+  }
+  while (memory.marks.length > TRAIL_LIMIT || (memory.marks[0] && now - memory.marks[0].at > TRAIL_LIFETIME_MS)) memory.marks.shift();
+  return memory;
+}
+
+function drawTrails(ctx, project, state, options) {
+  const now = animationNow(options);
+  const key = `${state.seed ?? 0}:${state.base?.pos?.lat}:${state.base?.pos?.lng}`;
+  if (trail.key !== key || (trail.marks.at(-1)?.at ?? 0) > now) {
+    trail.key = key;
+    trail.marks = [];
+  }
+  if (state.player?.pos && state.player.health > 0) {
+    recordTrail(trail, state.player.pos, state.player.heading ?? 0, Boolean(state.vehicle?.active), now);
+  }
+  const foot = artImage(FX_ART.footprints);
+  const tyre = artImage(FX_ART.tyre);
+  if (!foot && !tyre) return;
+  const scale = spriteScaleForZoom(options.zoom);
+  ctx.save();
+  for (const mark of trail.marks.slice(0, -1)) {
+    const image = mark.tyre ? tyre : foot;
+    const point = image ? project(mark.pos) : null;
+    if (!point) continue;
+    const fade = 1 - (now - mark.at) / TRAIL_LIFETIME_MS;
+    const size = (mark.tyre ? 40 : 16) * scale;
+    ctx.globalAlpha = Math.max(0, fade) * 0.55;
+    ctx.save();
+    ctx.translate(point.x, point.y);
+    ctx.rotate(mark.heading);
+    ctx.drawImage(image, -size / 2, -size / 2, size, size);
+    ctx.restore();
+  }
+  ctx.restore();
+}
 
 const NPC_ATLAS_BY_ROLE = Object.freeze({ guard: "npc-guard", scout: "npc-guard", medic: "npc-medic" });
 
@@ -558,6 +632,27 @@ function drawPois(ctx, project, state, visible, options) {
   }
 }
 
+const infectedEyes = [];
+
+function drawInfectedEyes(ctx, state) {
+  const darkness = nightDarkness(state.totalMinutes ?? 0);
+  if (darkness > 0.2 && infectedEyes.length) {
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    for (const eye of infectedEyes.slice(0, 260)) {
+      ctx.globalAlpha = Math.min(1, darkness) * 0.9;
+      ctx.shadowColor = eye.boss ? "rgba(255,40,60,1)" : "rgba(255,150,40,1)";
+      ctx.shadowBlur = 6;
+      ctx.fillStyle = eye.boss ? "#ff4258" : "#ffb347";
+      ctx.beginPath();
+      ctx.arc(eye.x, eye.y, eye.boss ? 1.9 : 1.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+  infectedEyes.length = 0;
+}
+
 function drawZombies(ctx, project, state, visible, options) {
   const typeColors = {
     walker: "#c5303b",
@@ -589,10 +684,19 @@ function drawZombies(ctx, project, state, visible, options) {
     const progress = action ? effectProgress(action) : undefined;
     const scale = spriteScaleForZoom(options.zoom);
 
+    const displaySize = Math.max(zombie.type === "alpha" ? 62 : 32, size * 4.8 + 12) * scale;
+    if (clip !== "hurt") {
+      // Yeux luisants, dessinés après le voile de nuit.
+      const headX = point.x + Math.sin(heading) * displaySize * 0.3;
+      const headY = point.y - Math.cos(heading) * displaySize * 0.3;
+      const spread = displaySize * 0.05;
+      infectedEyes.push({ x: headX + Math.cos(heading) * spread, y: headY + Math.sin(heading) * spread, boss: Boolean(config.boss) });
+      infectedEyes.push({ x: headX - Math.cos(heading) * spread, y: headY - Math.sin(heading) * spread, boss: Boolean(config.boss) });
+    }
     ctx.save();
     ctx.translate(point.x, point.y);
     const spriteDrawn = drawSpriteFrame(ctx, zombie.type, clip, heading, animationNow(options), {
-      displaySize: Math.max(zombie.type === "alpha" ? 62 : 32, size * 4.8 + 12) * scale,
+      displaySize,
       offset: stableAnimationOffset(zombie.id),
       progress,
       reducedMotion: options.reducedMotion,

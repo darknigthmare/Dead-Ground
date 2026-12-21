@@ -313,3 +313,10 @@ CROWS_10 = {
     "fx-crow-up": "A single black crow flying, seen from directly above, wings raised high and folded upward toward the body, head to the top, game sprite.",
     "fx-crow-down": "A single black crow flying, seen from directly above, wings fully spread wide horizontally, head to the top, game sprite.",
 }
+
+# ---------------------------------------------------------------- lot 11
+
+TRACKS_11 = {
+    "fx-footprints": "A single pair of muddy boot prints side by side on the ground seen from directly above, left and right sole, toes to the top, dark brown mud, game decal.",
+    "fx-tyre": "A short straight segment of two parallel muddy tyre tracks seen from directly above, running vertically, dark brown mud tread pattern, game decal.",
+}

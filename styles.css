@@ -90,7 +90,10 @@ button:disabled {
   place-content: center;
   gap: 12px;
   text-align: center;
-  background: radial-gradient(circle at center, #152019, #070a08 68%);
+  background:
+    radial-gradient(circle at center, rgba(21, 32, 25, .55), #070a08 72%),
+    url("./src/assets/visuals/menu-sector-fall.webp") center / cover no-repeat,
+    #070a08;
   letter-spacing: 0.18em;
 }
 

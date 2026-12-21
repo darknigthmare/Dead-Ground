@@ -41,3 +41,19 @@ test("les patrouilles des survivants restent dans l'enceinte et marquent des pau
   }
   assert.ok(moving > still && still > 0);
 });
+
+test("les traces s'espacent, s'effacent avec le temps et repartent après un saut", async () => {
+  const { recordTrail } = await import("../src/renderer.js");
+  const memory = { key: "", marks: [] };
+  const origin = { lat: 45, lng: 5 };
+  recordTrail(memory, origin, 0, false, 0);
+  recordTrail(memory, { lat: 45.000005, lng: 5 }, 0, false, 100);
+  assert.equal(memory.marks.length, 1, "pas trop rapprochés");
+  recordTrail(memory, { lat: 45.00003, lng: 5 }, 0, false, 200);
+  assert.equal(memory.marks.length, 2);
+  recordTrail(memory, { lat: 45.01, lng: 5 }, 0, false, 300);
+  assert.equal(memory.marks.length, 1, "un saut de carte efface la piste");
+  recordTrail(memory, { lat: 45.01, lng: 5 }, 0, true, 30_000);
+  assert.equal(memory.marks.length, 1, "les vieilles traces s'effacent");
+  assert.equal(memory.marks[0].tyre, true);
+});
