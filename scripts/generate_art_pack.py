@@ -69,6 +69,8 @@ def jobs():
         yield name, size, "high", f"{P.ILLUSTRATION} {desc}"
     for name, desc in P.NPCS_9.items():
         yield name, "1024x1024", "high", f"{P.SPRITE} {P.ACTOR_POSE} {desc}"
+    for name, desc in P.CROWS_10.items():
+        yield name, "1024x1024", "medium", f"{desc} {P.STYLE} {P.CHROMA}"
 
 
 def generate(out: Path, name: str, size: str, quality: str, prompt: str) -> str:

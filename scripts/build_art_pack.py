@@ -581,6 +581,17 @@ def main() -> None:
             print("npc", actor_id, info["width"], info["height"])
         manifest_path.write_text(json.dumps(manifest, indent=2) + "\n")
 
+    if wanted("batch10"):
+        # Les deux poses partagent la même échelle pour que le battement ne « pompe » pas.
+        crows = [trim(strong_despill(clean_hidden_rgb(key_magenta(Image.open(raw / f"{name}.png"))))) for name in P.CROWS_10]
+        scale = 60 / max(max(c.size) for c in crows)
+        for name, crow in zip(P.CROWS_10, crows):
+            sized = crow.resize((max(1, round(crow.width * scale)), max(1, round(crow.height * scale))), Image.LANCZOS)
+            canvas = Image.new("RGBA", (64, 64))
+            canvas.alpha_composite(sized, ((64 - sized.width) // 2, (64 - sized.height) // 2))
+            save_webp(canvas, ASSETS / "fx" / f"{name}.webp", 90)
+        print("batch10 ok")
+
 
 if __name__ == "__main__":
     main()

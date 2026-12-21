@@ -3051,3 +3051,18 @@ button:disabled {
     var(--notice-art) right center / 46% auto no-repeat,
     rgba(8, 13, 10, 0.94);
 }
+
+/* Pack 2.3 · lot 10 : illustration du menu en lent travelling */
+.setup-hero img {
+  animation: hero-drift 26s ease-in-out infinite alternate;
+  transform-origin: 60% 40%;
+}
+
+.reduce-motion .setup-hero img {
+  animation: none;
+}
+
+@keyframes hero-drift {
+  from { transform: scale(1.02) translate(0, 0); }
+  to { transform: scale(1.14) translate(-3%, 2%); }
+}

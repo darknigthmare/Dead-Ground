@@ -1,6 +1,6 @@
 import { POI_TYPES, ZOMBIE_TYPES } from "./constants.js";
 import { distanceMeters, latLngFromLocalMeters, localMeters, offsetMeters } from "./geo.js";
-import { artImage, DECOR_ART, FX_ART, MAP_ART, PROP_ART, STRUCTURE_MAP_ART, TEXTURE_ART } from "./art.js";
+import { artImage, DECOR_ART, FX_ART, ICON_ART, MAP_ART, PROP_ART, STRUCTURE_MAP_ART, TEXTURE_ART } from "./art.js";
 import { DECOR_CELL_METERS, decorAt } from "./decor.js";
 import {
   drawSpriteFrame,
@@ -53,7 +53,64 @@ export function drawGameOverlay(ctx, project, state, viewport, options = {}) {
   drawEffects(ctx, project, state, visible);
   drawPlayer(ctx, project, state, visible, options);
   drawNightLighting(ctx, project, state, viewport, options);
+  drawCrows(ctx, state, viewport, options);
   drawWeatherForeground(ctx, state, viewport);
+}
+
+const CROW_CYCLE_MS = 48_000;
+const CROW_FLIGHT_MS = 14_000;
+
+/**
+ * Vol de corbeaux d'ambiance : un passage de 14 s toutes les 48 s, de jour.
+ * Renvoie null hors passage, sinon la progression (0→1) et le cap du vol.
+ * @param {number} nowMs
+ */
+export function crowFlight(nowMs) {
+  const cycle = Math.floor(nowMs / CROW_CYCLE_MS);
+  const elapsed = nowMs - cycle * CROW_CYCLE_MS;
+  if (elapsed > CROW_FLIGHT_MS) return null;
+  const seed = Math.sin(cycle * 12.9898) * 43758.5453;
+  const random = seed - Math.floor(seed);
+  return { progress: elapsed / CROW_FLIGHT_MS, angle: -Math.PI * 0.85 + random * Math.PI * 0.7, lane: random };
+}
+
+function drawCrows(ctx, state, viewport, options) {
+  if (options.reducedMotion || nightDarkness(state.totalMinutes ?? 0) > 0.5 || state.weather?.type === "storm") return;
+  const now = animationNow(options);
+  const flight = crowFlight(now);
+  if (!flight) return;
+  const up = artImage(FX_ART["crow-up"]);
+  const down = artImage(FX_ART["crow-down"]);
+  if (!up || !down) return;
+  const span = Math.hypot(viewport.width, viewport.height) + 200;
+  const dx = Math.cos(flight.angle);
+  const dy = Math.sin(flight.angle);
+  const centerX = viewport.width / 2 - dy * (flight.lane - 0.5) * viewport.width * 0.35;
+  const centerY = viewport.height / 2 + dx * (flight.lane - 0.5) * viewport.height * 0.35;
+  const leadX = centerX + dx * (flight.progress - 0.5) * span;
+  const leadY = centerY + dy * (flight.progress - 0.5) * span;
+  const heading = flight.angle + Math.PI / 2;
+  const size = 34;
+  ctx.save();
+  for (let index = 0; index < 5; index += 1) {
+    const rank = Math.ceil(index / 2);
+    const side = index === 0 ? 0 : index % 2 ? -1 : 1;
+    const x = leadX - dx * rank * 26 - dy * side * rank * 22;
+    const y = leadY - dy * rank * 26 + dx * side * rank * 22;
+    const flap = Math.floor((now + index * 90) / 120) % 2 === 0;
+    const image = flap ? up : down;
+    // Ombre portée au sol (décalage fixe à l'écran), puis l'oiseau.
+    for (const layer of [{ ox: 16, oy: 22, alpha: 0.2, filter: "brightness(0) blur(1px)" }, { ox: 0, oy: 0, alpha: 0.95, filter: "none" }]) {
+      ctx.save();
+      ctx.translate(x + layer.ox, y + layer.oy);
+      ctx.rotate(heading);
+      ctx.globalAlpha = layer.alpha;
+      ctx.filter = layer.filter;
+      ctx.drawImage(image, -size / 2, -size / 2, size, size);
+      ctx.restore();
+    }
+  }
+  ctx.restore();
 }
 
 /**
@@ -418,6 +475,22 @@ function drawPois(ctx, project, state, visible, options) {
       ctx.beginPath();
       ctx.arc(0, 0, radius + 5 + Math.sin(performanceNow() * 0.004) * 2, 0, Math.PI * 2);
       ctx.stroke();
+    }
+
+    // Pastille de mission flottante au-dessus de l'objectif.
+    const missionIcon = poi.missionMarker ? artImage(ICON_ART.missions[poi.missionMarker]) : null;
+    if (missionIcon) {
+      const bob = options.reducedMotion ? 0 : Math.sin(performanceNow() * 0.003 + point.x) * 3;
+      const badge = 26;
+      const y = -radius * 1.25 - badge / 2 + bob;
+      ctx.fillStyle = "rgba(6, 14, 22, .88)";
+      ctx.strokeStyle = COLORS.mission;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(0, y, badge / 2 + 3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.drawImage(missionIcon, -badge / 2, y - badge / 2, badge, badge);
     }
 
     if (selected) {

@@ -306,3 +306,10 @@ NPCS_9 = {
     "npc-worker": "An original adult survivor engineer carrying nothing, hands free, orange work overalls, yellow hard hat, "
                   "tool belt around the waist.",
 }
+
+# ---------------------------------------------------------------- lot 10
+
+CROWS_10 = {
+    "fx-crow-up": "A single black crow flying, seen from directly above, wings raised high and folded upward toward the body, head to the top, game sprite.",
+    "fx-crow-down": "A single black crow flying, seen from directly above, wings fully spread wide horizontally, head to the top, game sprite.",
+}

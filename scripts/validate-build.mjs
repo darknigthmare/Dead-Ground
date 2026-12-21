@@ -139,6 +139,8 @@ const required = [
   "src/assets/fx/fx-lightning.webp",
   "src/assets/fx/fx-dust.webp",
   "src/assets/fx/fx-glow.webp",
+  "src/assets/fx/fx-crow-up.webp",
+  "src/assets/fx/fx-crow-down.webp",
   "src/assets/textures/tex-rain.webp",
   "src/assets/props/map-watchtower.webp",
   "src/assets/props/map-workshop.webp",

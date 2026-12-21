@@ -16,6 +16,7 @@
 - lot 7 : les infrastructures construites apparaissent autour de la base sur la carte (une tour de guet par niveau jusqu’à quatre, atelier, infirmerie, potager, générateur, radio) ; icônes d’application compressées en palette (512 px : 410 → 165 Ko) ;
 - lot 8 : alertes majeures illustrées (vague, siège, nid, sauvetage, aube, alpha, balise, avant-postes, fourgon, recherche, transmissions), quatre nouvelles illustrations d’événement ; les messages courants restent sobres ;
 - lot 9 : trois atlas de survivants non joueurs (garde, médecin, ouvrier ; repos 8 frames, marche 12 frames) ; les membres de la communauté patrouillent dans l’enceinte selon leur rôle, avec pauses naturelles, et disparaissent quand ils sont blessés ;
+- lot 10 : pastille de mission flottante au-dessus des objectifs radio, vol de corbeaux d’ambiance (battement d’ailes, ombre au sol, de jour hors orage, désactivé en mouvement réduit), travelling lent de l’illustration du menu ;
 - `worldSource` `hybrid-openstreetmap` et conservation des lieux `source: "openstreetmap"` à la migration.
 
 ### Modifié
