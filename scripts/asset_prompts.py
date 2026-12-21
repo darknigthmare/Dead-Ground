@@ -255,3 +255,23 @@ ICONS_5 = {
     "ui-search": "a brass magnifying glass over a folded paper map",
     "ui-locate": "a lime-green GPS crosshair target over a tiny map pin",
 }
+
+# ---------------------------------------------------------------- lot 6
+
+APP_ICON = (
+    "Square mobile app icon artwork, full bleed, no text, no letters: a lone survivor silhouette standing on a rooftop "
+    "seen from slightly above, a lime-green radio beacon light beside them, a ruined city grid below lit by a dusk sky, "
+    "strong central composition readable at 48 pixels, dark charcoal and olive palette with one lime-green accent. "
+    + STYLE
+)
+
+FX_6 = {
+    "fx-lightning": "A single jagged branching lightning bolt, bright white-blue core with a soft electric glow, vertical, game effect sprite.",
+    "fx-dust": "A single soft low puff of beige dust kicked up from the ground seen from above, wispy edges, game effect sprite.",
+    "fx-glow": "A single soft round warm lamp light glow seen from above, bright pale yellow center fading smoothly to nothing, game effect sprite.",
+}
+
+RAIN = (
+    "Seamless tileable texture: thin diagonal white rain streaks of varied length on a pure black background, "
+    "slanted about 15 degrees, even density, no objects, fills the frame edge to edge."
+)

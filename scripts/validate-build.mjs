@@ -37,6 +37,8 @@ const required = [
   "icon.svg",
   "icon-192.png",
   "icon-512.png",
+  "apple-touch-icon.png",
+  "og-cover.jpg",
   "service-worker.js",
   "src/main.js",
   "src/constants.js",
@@ -131,6 +133,10 @@ const required = [
   "src/assets/icons/ui-settings.webp",
   "src/assets/icons/ui-search.webp",
   "src/assets/icons/ui-locate.webp",
+  "src/assets/fx/fx-lightning.webp",
+  "src/assets/fx/fx-dust.webp",
+  "src/assets/fx/fx-glow.webp",
+  "src/assets/textures/tex-rain.webp",
   "src/assets/props/poi-house.webp",
   "src/assets/props/poi-market.webp",
   "src/assets/props/poi-pharmacy.webp",
@@ -268,7 +274,9 @@ for (const reference of [
   "./src/main.js",
   "./manifest.webmanifest",
   "./icon.svg",
-  "./icon-192.png"
+  "./icon-192.png",
+  "./apple-touch-icon.png",
+  "./og-cover.jpg"
 ]) {
   if (!html.includes(reference)) throw new Error(`Référence HTML absente : ${reference}`);
 }

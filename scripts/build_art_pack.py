@@ -516,6 +516,33 @@ def main() -> None:
             save_webp(fit(clean_hidden_rgb(key_magenta(Image.open(raw / f"{name}.png"))), 96, 0.92), ASSETS / "icons" / f"{name}.webp", 88)
         print("batch5 ok")
 
+    if wanted("batch6"):
+        root = ASSETS.parent.parent
+        icon = Image.open(raw / "app-icon.png").convert("RGB")
+        icon = icon.crop((70, 70, icon.width - 70, icon.height - 70))  # coins arrondis peints → plein cadre (maskable)
+        for size, name in [(512, "icon-512.png"), (192, "icon-192.png"), (180, "apple-touch-icon.png")]:
+            icon.resize((size, size), Image.LANCZOS).save(root / name, optimize=True)
+        menu = Image.open(ASSETS / "visuals" / "menu-sector-fall.webp").convert("RGB")
+        w, h = menu.size
+        crop_h = int(w * 630 / 1200)
+        top = max(0, (h - crop_h) // 2)
+        menu.crop((0, top, w, top + crop_h)).resize((1200, 630), Image.LANCZOS).save(root / "og-cover.jpg", quality=82, optimize=True)
+        save_webp(fit(clean_hidden_rgb(key_magenta(Image.open(raw / "fx-lightning.png"))), 128, 0.96), ASSETS / "fx" / "fx-lightning.webp", 88)
+        # Poussière : la fumée peinte recolorée en beige (le détourage magenta laisse un liseré rose).
+        smoke = np.asarray(Image.open(ASSETS / "fx" / "fx-smoke.webp").convert("RGBA")).astype(np.float32)
+        lum = smoke[..., :3].mean(axis=2, keepdims=True) / 255
+        dust = np.concatenate([lum * np.array([214, 190, 150]), smoke[..., 3:4] * .85], axis=2)
+        save_webp(Image.fromarray(np.clip(dust, 0, 255).astype(np.uint8), "RGBA"), ASSETS / "fx" / "fx-dust.webp", 88)
+        # Halo chaud procédural : un dégradé radial se détoure mal sur magenta.
+        yy, xx = np.mgrid[0:128, 0:128]
+        r = np.sqrt((xx - 63.5) ** 2 + (yy - 63.5) ** 2) / 64
+        a = np.clip(1 - r, 0, 1) ** 2.2
+        glow = np.dstack([np.full_like(a, 255), np.full_like(a, 214), np.full_like(a, 150), a * 255]).astype(np.uint8)
+        save_webp(Image.fromarray(glow, "RGBA"), ASSETS / "fx" / "fx-glow.webp", 90)
+        rain = make_seamless(Image.open(raw / "tex-rain.png"), 512).convert("L")
+        save_webp(rain.convert("RGB"), ASSETS / "textures" / "tex-rain.webp", 78)
+        print("batch6 ok")
+
 
 if __name__ == "__main__":
     main()

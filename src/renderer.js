@@ -51,7 +51,103 @@ export function drawGameOverlay(ctx, project, state, viewport, options = {}) {
   drawZombies(ctx, project, state, visible, options);
   drawEffects(ctx, project, state, visible);
   drawPlayer(ctx, project, state, visible, options);
+  drawNightLighting(ctx, project, state, viewport, options);
   drawWeatherForeground(ctx, state, viewport);
+}
+
+/**
+ * Obscurité de 0 (jour) à 1 (nuit), avec crépuscule 19 h → 20 h 30 et aube 5 h 30 → 7 h.
+ * @param {number} totalMinutes
+ */
+export function nightDarkness(totalMinutes) {
+  const minute = ((Number(totalMinutes) % 1440) + 1440) % 1440;
+  if (minute >= 20.5 * 60 || minute < 5.5 * 60) return 1;
+  if (minute >= 19 * 60) return (minute - 19 * 60) / 90;
+  if (minute < 7 * 60) return 1 - (minute - 5.5 * 60) / 90;
+  return 0;
+}
+
+let nightLayer = null;
+
+function nightCanvas(width, height) {
+  if (!nightLayer) {
+    if (typeof OffscreenCanvas !== "undefined") nightLayer = new OffscreenCanvas(1, 1);
+    else if (typeof document !== "undefined") nightLayer = document.createElement("canvas");
+    else return null;
+  }
+  if (nightLayer.width !== width || nightLayer.height !== height) {
+    nightLayer.width = width;
+    nightLayer.height = height;
+  }
+  return nightLayer;
+}
+
+// Nuit : un voile sombre percé par la lampe du survivant, la base, les
+// avant-postes et les tirs récents, puis un halo chaud additif.
+function drawNightLighting(ctx, project, state, viewport, options) {
+  const darkness = nightDarkness(state.totalMinutes ?? 0);
+  if (darkness <= 0) return;
+  const width = Math.max(1, Math.ceil(viewport.width));
+  const height = Math.max(1, Math.ceil(viewport.height));
+  const layer = nightCanvas(width, height);
+  const lctx = layer?.getContext("2d");
+  if (!lctx) return;
+  const scale = spriteScaleForZoom(options.zoom);
+  const lights = [];
+  const player = project(state.player.pos);
+  if (player) {
+    const heading = smoothedHeading("player", state.player.heading ?? 0, animationNow(options), options.reducedMotion);
+    lights.push({ x: player.x, y: player.y, radius: 95 * scale, strength: 1 });
+    if (state.player.health > 0) {
+      const reach = 230 * scale;
+      lights.push({ x: player.x + Math.sin(heading) * reach * .55, y: player.y - Math.cos(heading) * reach * .55, radius: reach * .62, strength: .85 });
+    }
+  }
+  const base = project(state.base.pos);
+  if (base) {
+    const edge = project(offsetMeters(state.base.pos, state.base.radius, 0));
+    const radius = edge ? Math.hypot(edge.x - base.x, edge.y - base.y) : 60;
+    lights.push({ x: base.x, y: base.y, radius: Math.max(70, radius * 1.9), strength: state.base.generatorOnline ? 1 : .8, warm: true });
+  }
+  for (const poi of state.pois) {
+    if (!poi.outpost) continue;
+    const point = project(poi.pos);
+    if (point) lights.push({ x: point.x, y: point.y, radius: 70 * scale, strength: .8, warm: true });
+  }
+  for (const effect of state.effects ?? []) {
+    if (effect.type !== "tracer" && effect.type !== "explosion") continue;
+    const point = project(effect.type === "explosion" ? effect.to : effect.from);
+    const fade = 1 - effectProgress(effect);
+    if (point && fade > 0) lights.push({ x: point.x, y: point.y, radius: (effect.type === "explosion" ? 160 : 70) * scale, strength: fade, warm: true });
+  }
+  const wave = state.wave?.active ? .06 : 0;
+  lctx.setTransform(1, 0, 0, 1, 0, 0);
+  lctx.globalCompositeOperation = "source-over";
+  lctx.clearRect(0, 0, width, height);
+  lctx.fillStyle = `rgba(2, 6, 12, ${(.48 + wave) * darkness})`;
+  lctx.fillRect(0, 0, width, height);
+  lctx.globalCompositeOperation = "destination-out";
+  for (const light of lights) {
+    const gradient = lctx.createRadialGradient(light.x, light.y, 0, light.x, light.y, light.radius);
+    gradient.addColorStop(0, `rgba(0,0,0,${light.strength})`);
+    gradient.addColorStop(.55, `rgba(0,0,0,${light.strength * .7})`);
+    gradient.addColorStop(1, "rgba(0,0,0,0)");
+    lctx.fillStyle = gradient;
+    lctx.fillRect(light.x - light.radius, light.y - light.radius, light.radius * 2, light.radius * 2);
+  }
+  ctx.save();
+  ctx.drawImage(layer, 0, 0, viewport.width, viewport.height);
+  const glow = artImage(FX_ART.glow);
+  if (glow) {
+    ctx.globalCompositeOperation = "lighter";
+    for (const light of lights) {
+      if (!light.warm) continue;
+      const size = light.radius * 1.3;
+      ctx.globalAlpha = .16 * darkness * light.strength;
+      ctx.drawImage(glow, light.x - size / 2, light.y - size / 2, size, size);
+    }
+  }
+  ctx.restore();
 }
 
 export function drawSelectionOverlay(ctx, project, position, viewport, options = {}) {
@@ -462,6 +558,19 @@ function drawPlayer(ctx, project, state, visible, options) {
   const useVehicle = state.vehicle.active && !terminal;
   ctx.save();
   ctx.translate(point.x, point.y);
+  if (!options.reducedMotion && (clip === "sprint" || (useVehicle && state.player.target))) {
+    // Poussière soulevée derrière le survivant ou le fourgon.
+    const now = animationNow(options);
+    for (let index = 0; index < 3; index += 1) {
+      const phase = ((now / 520) + index / 3) % 1;
+      const back = (14 + phase * 26) * scale;
+      const side = Math.sin((index + 1) * 2.4) * 8 * scale;
+      drawFxSprite(ctx, FX_ART.dust,
+        -Math.sin(heading) * back + Math.cos(heading) * side,
+        Math.cos(heading) * back + Math.sin(heading) * side,
+        (16 + phase * 22) * scale, phase * 2 + index, (1 - phase) * .55);
+    }
+  }
   let spriteDrawn = false;
   if (useVehicle) {
     const conditionRatio = Math.max(0, Math.min(1, state.vehicle.condition / Math.max(1, state.vehicle.maxCondition)));
@@ -736,10 +845,20 @@ function drawWeatherBackdrop(ctx, state, viewport) {
     ctx.fillStyle = "rgba(255,130,45,.07)";
     ctx.fillRect(0, 0, viewport.width, viewport.height);
   } else if (type === "storm") {
-    const flash = Math.sin(performanceNow() * .0007) > .992 ? .16 : 0;
+    const now = performanceNow();
+    const flash = Math.sin(now * .0007) > .992 ? .16 : 0;
     if (flash > 0) {
       ctx.fillStyle = `rgba(220,235,255,${flash})`;
       ctx.fillRect(0, 0, viewport.width, viewport.height);
+      // Un éclair peint, placé selon le cycle courant de l'orage.
+      const cycle = Math.floor(now * .0007 / (Math.PI * 2));
+      const bolt = artImage(FX_ART.lightning);
+      if (bolt) {
+        const height = viewport.height * .55;
+        ctx.globalAlpha = .8;
+        ctx.globalCompositeOperation = "lighter";
+        ctx.drawImage(bolt, ((cycle * 0.618) % 1) * (viewport.width - height * .5), 0, height * .5, height);
+      }
     }
   }
   ctx.restore();
@@ -771,6 +890,18 @@ function drawWeatherForeground(ctx, state, viewport) {
       gradient.addColorStop(1, "rgba(220,230,227,0)");
       ctx.fillStyle = gradient;
       ctx.fillRect(0, y, viewport.width, 58);
+    }
+  } else if (artImage(TEXTURE_ART.rain) && typeof ctx.createPattern === "function" && typeof DOMMatrix !== "undefined") {
+    const rain = artImage(TEXTURE_ART.rain);
+    const layers = type === "storm" ? [[.42, 1, .55], [.3, 1.6, .35]] : [[.28, 1.2, .4]];
+    ctx.globalCompositeOperation = "screen";
+    for (const [speed, scale, alpha] of layers) {
+      const pattern = ctx.createPattern(rain, "repeat");
+      if (!pattern) break;
+      pattern.setTransform(new DOMMatrix().translateSelf(-now * speed * .27, now * speed).scaleSelf(scale * .5, scale * .5));
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = pattern;
+      ctx.fillRect(0, 0, viewport.width, viewport.height);
     }
   } else {
     const count = type === "storm" ? 120 : 72;

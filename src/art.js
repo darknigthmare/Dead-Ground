@@ -21,9 +21,9 @@ export const MAP_ART = Object.freeze({
   signal: `${ROOT}/props/signal-crate.webp`
 });
 
-export const FX_ART = names("fx-", "fx", ["muzzle", "smoke", "acid", "spark", "stain", "blast"]);
+export const FX_ART = names("fx-", "fx", ["muzzle", "smoke", "acid", "spark", "stain", "blast", "lightning", "dust", "glow"]);
 
-export const TEXTURE_ART = names("tex-", "textures", ["ground", "asphalt", "roof", "tiles", "rubble", "fog"]);
+export const TEXTURE_ART = names("tex-", "textures", ["ground", "asphalt", "roof", "tiles", "rubble", "fog", "rain"]);
 
 export const ICON_ART = Object.freeze({
   resources: names("res-", "icons", ["food", "water", "wood", "metal", "ammo", "medicine", "fuel", "parts", "intel"]),
