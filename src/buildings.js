@@ -136,7 +136,8 @@ export function triangulate(points) {
  * Maillage des bâtiments (mètres : est, nord, altitude) pour WebGL.
  * Par sommet : position (3), normale (3), coordonnées de façade (2 : abscisse
  * le long du mur et hauteur depuis la base, −1 pour les toits), teinte (1).
- * @param {ReturnType<typeof parseBuildings>} buildings
+ * @param {Array<{ id: number, footprint: { x: number, y: number }[], center: { x: number, y: number },
+ *   height: number, base: number, tone?: number }>} buildings
  * @param {(x: number, y: number) => number} groundAt altitude du sol (m)
  */
 export function buildingMesh(buildings, groundAt) {
@@ -146,7 +147,8 @@ export function buildingMesh(buildings, groundAt) {
     const ground = groundAt(building.center.x, building.center.y);
     const bottom = ground + building.base;
     const top = ground + building.height;
-    const tone = ((building.id * 2654435761) >>> 0) / 4294967296;
+    // Teinte de façade ; négative = matériau imposé (bois, tôle) pour les pièces de la base.
+    const tone = building.tone ?? ((building.id * 2654435761) >>> 0) / 4294967296;
     const ring = building.footprint;
     let along = 0;
     for (let index = 0; index < ring.length; index += 1) {

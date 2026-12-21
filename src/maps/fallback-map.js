@@ -9,6 +9,7 @@ import { artImage, TEXTURE_ART, TREE_ART } from "../art.js";
 import { drawImmersiveScene, figureFrame, PIN_POLE_METERS, skyColors } from "../immersive.js";
 import { ImmersiveGL, terrainGrid } from "../immersive-gl.js";
 import { buildingMesh } from "../buildings.js";
+import { baseKey, baseParts } from "../base3d.js";
 import { nightDarkness } from "../renderer.js";
 import { groundMatrixCss, groundToScreen3, immersiveCamera, immersiveZoomFor, screenToGround, screenToRelief } from "../perspective.js";
 
@@ -456,7 +457,9 @@ export class FallbackMapAdapter {
         reducedMotion: this.reducedMotion,
         animationTimeMs: this.animationTimeMs,
         billboards,
-        bearing: this.bearing
+        bearing: this.bearing,
+        // Base en volumes WebGL (image précédente) : plus d'image de base peinte au sol.
+        base3d: !this.glCanvas.hidden
       }
     );
     this.ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -508,6 +511,7 @@ export class FallbackMapAdapter {
     this.reliefHeight = (gx, gy) => this.withGroundView(() => heightAt(this.unproject(gx, gy)));
     const buildings = this.buildingSet();
     const state = this.snapshot;
+    const meshOrigin = buildings?.origin ?? state.base?.pos ?? this.center;
     const sky = skyColors(state.totalMinutes ?? 0, state.weather?.type ?? "clear");
     const darkness = nightDarkness(state.totalMinutes ?? 0);
     // Soleil au sud-ouest, haut : direction vers la lumière (est, nord, haut).
@@ -519,18 +523,16 @@ export class FallbackMapAdapter {
       const lightGround = this.rotateAboutAnchor(sun[0], -sun[1], -this.bearing);
       const anchor = this.rotateAboutAnchor(0, 0, -this.bearing);
       const light = { x: lightGround.x - anchor.x, y: lightGround.y - anchor.y, z: sun[2] };
-      let model = new Float32Array(16);
-      if (buildings) {
-        const origin = this.project(buildings.origin);
-        const east = this.project(latLngFromLocalMeters(buildings.origin, 100, 0));
-        const north = this.project(latLngFromLocalMeters(buildings.origin, 0, 100));
-        model = new Float32Array([
-          (east.x - origin.x) / 100, (east.y - origin.y) / 100, 0, 0,
-          (north.x - origin.x) / 100, (north.y - origin.y) / 100, 0, 0,
-          0, 0, ppm, 0,
-          origin.x, origin.y, -reference * ppm, 1
-        ]);
-      }
+      // Repère des volumes (bâtiments OSM et base) : mètres autour de l'origine → pixels du sol.
+      const origin = this.project(meshOrigin);
+      const east = this.project(latLngFromLocalMeters(meshOrigin, 100, 0));
+      const north = this.project(latLngFromLocalMeters(meshOrigin, 0, 100));
+      const model = new Float32Array([
+        (east.x - origin.x) / 100, (east.y - origin.y) / 100, 0, 0,
+        (north.x - origin.x) / 100, (north.y - origin.y) / 100, 0, 0,
+        0, 0, ppm, 0,
+        origin.x, origin.y, -reference * ppm, 1
+      ]);
       const width = this.width;
       const height = this.height;
       return {
@@ -541,7 +543,7 @@ export class FallbackMapAdapter {
     });
     const elevationVersion = this.elevationVersion();
     try {
-      this.render3d(scene, buildings, reference, billboards, camera, dpr, darkness, sky, sun, state, sceneOptions, elevationVersion);
+      this.render3d(scene, buildings, meshOrigin, reference, billboards, camera, dpr, darkness, sky, sun, state, sceneOptions, elevationVersion);
     } catch (error) {
       console.warn("Relief 3D interrompu, vue inclinée simple.", error);
       this.glFailed = true;
@@ -612,7 +614,7 @@ export class FallbackMapAdapter {
     return [screen.x * dpr, (camera.height - screen.y) * dpr, radius * dpr];
   }
 
-  render3d(scene, buildings, reference, billboards, camera, dpr, darkness, sky, sun, state, sceneOptions, elevationVersion) {
+  render3d(scene, buildings, meshOrigin, reference, billboards, camera, dpr, darkness, sky, sun, state, sceneOptions, elevationVersion) {
     const ppm = this.pixelsPerMeter;
     this.gl3d.render({
       camera,
@@ -620,10 +622,11 @@ export class FallbackMapAdapter {
       dpr,
       terrainKey: [this.center.lat, this.center.lng, ppm, this.width, this.height, this.bearing.toFixed(4), elevationVersion].join("|"),
       terrainGrid: scene.terrainGrid,
-      buildingKey: buildings ? `${buildings.version}|${elevationVersion}` : "none",
-      buildingMesh: () => buildings
-        ? buildingMesh(buildings.list, (x, y) => this.elevationAt(latLngFromLocalMeters(buildings.origin, x, y)) ?? reference)
-        : new Float32Array(0),
+      buildingKey: `${buildings?.version ?? 0}|${meshOrigin.lat},${meshOrigin.lng}|${baseKey(state.base)}|${elevationVersion}`,
+      buildingMesh: () => buildingMesh(
+        [...(buildings?.list ?? []), ...baseParts(state.base, meshOrigin)],
+        (x, y) => this.elevationAt(latLngFromLocalMeters(meshOrigin, x, y)) ?? reference
+      ),
       model: scene.model,
       light: sun,
       night: darkness,

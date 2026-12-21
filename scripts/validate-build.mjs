@@ -254,7 +254,8 @@ const required = [
   "src/immersive-gl.js",
   "src/elevation.js",
   "src/buildings.js",
-  "src/ground.js"
+  "src/ground.js",
+  "src/base3d.js"
 ];
 
 for (const relativePath of required) {

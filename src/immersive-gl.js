@@ -124,6 +124,31 @@ void main() {
     color = mix(wall * 0.9, pattern, detail);
     glow *= detail;
   }
+  if (vTone < 0.0) {
+    // Pièces de la base : bois de pieux (−1) ou tôle ondulée rouillée (−2), sans fenêtres.
+    glow = 0.0;
+    bool wood = vTone > -1.5;
+    float fine = smoothstep(2.0, 7.0, 0.3 * uPxPerMeter / max(vW, 0.01));
+    if (vFacade.y < 0.0) {
+      color = wood ? vec3(0.25, 0.19, 0.13) : vec3(0.29, 0.3, 0.29);
+    } else if (wood) {
+      float stake = vFacade.x / 0.3;
+      float s = hash(vec2(floor(stake), 3.0));
+      color = vec3(0.43, 0.32, 0.21) * (0.78 + 0.28 * s);
+      color *= 1.0 - 0.5 * (1.0 - smoothstep(0.0, 0.14, fract(stake))) * fine;
+      // Traverses clouées et pied plus sombre (terre, humidité).
+      float rail = step(0.55, vFacade.y) * step(vFacade.y, 0.72) + step(1.55, vFacade.y) * step(vFacade.y, 1.72);
+      color *= 1.0 - 0.18 * rail * fine;
+      color *= 0.72 + 0.28 * smoothstep(0.0, 0.6, vFacade.y);
+    } else {
+      float rib = 0.5 + 0.5 * sin(vFacade.x * 41.9);
+      color = vec3(0.4, 0.42, 0.41) * (0.86 + 0.14 * mix(0.5, rib, fine));
+      // Coulures de rouille verticales, fines, plus fortes vers le bas.
+      float rust = hash(vec2(floor(vFacade.x * 2.5), 5.0)) * (1.0 - smoothstep(0.0, 2.4, vFacade.y) * 0.6);
+      color = mix(color, vec3(0.43, 0.24, 0.12), smoothstep(0.45, 1.0, rust) * 0.55);
+      color *= 0.8 + 0.2 * smoothstep(0.0, 0.8, vFacade.y);
+    }
+  }
   float light = 0.5 + 0.5 * max(dot(normalize(vNormal), normalize(uLight)), 0.0);
   color *= light * (1.0 - uNight * 0.72);
   color += glow * vec3(1.0, 0.72, 0.36);

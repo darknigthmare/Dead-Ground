@@ -55,7 +55,7 @@ function drawWorld(ctx, project, state, viewport, options, visible) {
   drawWeatherBackdrop(ctx, state, viewport, options);
   drawDecor(ctx, project, state, viewport);
   drawTrails(ctx, project, state, options);
-  drawBase(ctx, project, state, visible);
+  drawBase(ctx, project, state, visible, options);
   drawBaseSurvivors(ctx, project, state, visible, options);
   drawTravelPath(ctx, project, state);
   drawPois(ctx, project, state, visible, options);
@@ -261,7 +261,7 @@ export function drawSelectionOverlay(ctx, project, position, viewport, options =
   ctx.restore();
 }
 
-function drawBase(ctx, project, state, visible) {
+function drawBase(ctx, project, state, visible, options = {}) {
   const center = project(state.base.pos);
   if (!center || !visible(center, 220)) return;
   const east = project(offsetMeters(state.base.pos, state.base.radius, 0));
@@ -300,7 +300,10 @@ function drawBase(ctx, project, state, visible) {
   }
 
   const baseArt = artImage(MAP_ART.base);
-  if (baseArt) {
+  // Vue immersive WebGL : la base est construite en volumes (base3d.js).
+  if (options.base3d) {
+    // Rien au sol : palissade, tours et abris sont debout.
+  } else if (baseArt) {
     const size = Math.max(46, Math.min(260, radius * 2.1));
     ctx.shadowColor = COLORS.shadow;
     ctx.shadowBlur = 10;
@@ -320,7 +323,7 @@ function drawBase(ctx, project, state, visible) {
     ctx.fillText("B", 0, 0);
   }
 
-  drawBaseStructures(ctx, state.base.structures ?? {}, radius);
+  drawBaseStructures(ctx, state.base.structures ?? {}, radius, options.base3d ? BASE_3D_STRUCTURES : []);
 
   const trapArt = artImage(MAP_ART.trap);
   const traps = Math.min(12, Math.max(0, Math.floor(state.base.traps ?? 0)));
@@ -375,6 +378,9 @@ export const BASE_STRUCTURE_SLOTS = Object.freeze({
   radio: { angle: Math.PI * 1.78, distance: 1.32 },
   watchtower: { angle: Math.PI * 0.25, distance: 1 }
 });
+
+/** Structures construites en volumes dans la vue immersive WebGL (voir base3d.js) : pas d'image au sol. */
+export const BASE_3D_STRUCTURES = Object.freeze(["watchtower", "workshop", "infirmary", "generator", "radio"]);
 
 // Traces de pas et de pneus : mémoire visuelle de courte durée, jamais sauvegardée.
 const TRAIL_LIFETIME_MS = 22_000;
@@ -480,13 +486,15 @@ function drawBaseSurvivors(ctx, project, state, visible, options) {
   }
 }
 
-function drawBaseStructures(ctx, structures, radius) {
+/** @param {readonly string[]} [standing] structures debout en 3D, non peintes au sol */
+function drawBaseStructures(ctx, structures, radius, standing = []) {
   const baseSize = Math.max(18, Math.min(62, radius * 0.52));
   ctx.save();
   ctx.shadowColor = COLORS.shadow;
   ctx.shadowBlur = 6;
   for (const [id, slot] of Object.entries(BASE_STRUCTURE_SLOTS)) {
     const level = Math.max(0, Math.floor(Number(structures[id]) || 0));
+    if (standing.includes(id)) continue;
     const image = level > 0 ? artImage(STRUCTURE_MAP_ART[id]) : null;
     if (!image) continue;
     const size = baseSize * (1 + Math.min(3, level - 1) * 0.1);
