@@ -18,6 +18,7 @@
 - lot 9 : trois atlas de survivants non joueurs (garde, médecin, ouvrier ; repos 8 frames, marche 12 frames) ; les membres de la communauté patrouillent dans l’enceinte selon leur rôle, avec pauses naturelles, et disparaissent quand ils sont blessés ;
 - lot 10 : pastille de mission flottante au-dessus des objectifs radio, vol de corbeaux d’ambiance (battement d’ailes, ombre au sol, de jour hors orage, désactivé en mouvement réduit), travelling lent de l’illustration du menu ;
 - lot 11 : traces de pas et de pneus qui s’effacent en 22 s (jamais sauvegardées), yeux luisants des infectés la nuit (rouges pour l’alpha), gyrophares rouges tournants sur la base pendant une vague, écran de démarrage illustré ;
+- lot 12 : voile rouge de blessure (permanent sous 35 % de vie, éclair à chaque coup, pulsation critique coupée en mouvement réduit, jamais sur les mentions Google), anneau de progression de fouille avec balayage de lampe, sentinelle animée sur chaque avant-poste ;
 - `worldSource` `hybrid-openstreetmap` et conservation des lieux `source: "openstreetmap"` à la migration.
 
 ### Modifié

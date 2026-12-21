@@ -60,6 +60,7 @@ export class GameUI {
       <main id="game-shell" class="game-shell" data-phase="setup">
         <div id="map-root" class="map-root" role="region" aria-label="Carte du monde"></div>
         <div id="map-atmosphere" class="map-atmosphere" aria-hidden="true"></div>
+        <div id="hurt-overlay" class="hurt-overlay" aria-hidden="true"></div>
         <div class="screen-noise" aria-hidden="true"></div>
 
         <div id="provider-badge" class="provider-badge">
@@ -655,6 +656,22 @@ export class GameUI {
 
   renderVitals(state) {
     const player = state.player;
+    const hurt = this.root.querySelector("#hurt-overlay");
+    if (hurt) {
+      // Voile rouge : permanent sous 35 % de vie, éclair bref à chaque blessure.
+      const ratio = player.health / Math.max(1, player.maxHealth);
+      const low = Math.max(0, Math.min(1, (0.35 - ratio) / 0.35));
+      const hit = this.lastHealth !== undefined && player.health < this.lastHealth - 0.5;
+      this.lastHealth = player.health;
+      if (hit) this.hurtFlashUntil = performance.now() + 260;
+      const flash = (this.hurtFlashUntil ?? 0) > performance.now() ? 0.55 : 0;
+      const level = Math.max(low * 0.75, flash).toFixed(2);
+      if (hurt.dataset.level !== level) {
+        hurt.dataset.level = level;
+        hurt.style.setProperty("--hurt", level);
+        hurt.classList.toggle("critical", low > 0.4);
+      }
+    }
     setMeter(this.root.querySelector("#health-meter"), player.health / player.maxHealth);
     setMeter(this.root.querySelector("#stamina-meter"), player.stamina / player.maxStamina);
     setMeter(this.root.querySelector("#infection-meter"), player.infection / 100);

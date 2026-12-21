@@ -577,8 +577,48 @@ function drawPois(ctx, project, state, visible, options) {
       ctx.setLineDash([]);
     }
 
+    if (state.activity?.poiId === poi.id) {
+      // Anneau de fouille / nettoyage : progression, rouge si des défenseurs bloquent.
+      const ratio = Math.max(0, Math.min(1, state.activity.elapsed / Math.max(0.1, state.activity.duration)));
+      const ring = radius * 1.32 + 6;
+      ctx.save();
+      ctx.lineCap = "round";
+      ctx.strokeStyle = "rgba(0,0,0,.6)";
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.arc(0, 0, ring, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = state.activity.blocked ? COLORS.danger : COLORS.signal;
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, ring, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * ratio);
+      ctx.stroke();
+      if (!state.activity.blocked && !options.reducedMotion) {
+        const sweep = performanceNow() * 0.004;
+        ctx.globalCompositeOperation = "lighter";
+        const beam = ctx.createRadialGradient(0, 0, 0, 0, 0, ring);
+        beam.addColorStop(0, "rgba(255,230,160,.28)");
+        beam.addColorStop(1, "rgba(255,230,160,0)");
+        ctx.fillStyle = beam;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.arc(0, 0, ring, sweep - 0.35, sweep + 0.35);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
     if (propArt) {
       drawPoiArt(ctx, propArt, poi, radius, hasNest, hasSignal, poi.vehicleWreck && !state.vehicle?.discovered);
+      if (poi.outpost) {
+        // Sentinelle de l'avant-poste qui balaie lentement l'horizon.
+        const now = options.reducedMotion ? 0 : animationNow(options);
+        ctx.save();
+        ctx.translate(-radius * 0.55, radius * 0.35);
+        drawSpriteFrame(ctx, "npc-guard", "idle", Math.sin(now / 2600 + point.x) * 1.4, now, { displaySize: Math.max(18, radius * 0.9), reducedMotion: options.reducedMotion });
+        ctx.restore();
+      }
     } else {
     ctx.shadowColor = COLORS.shadow;
     ctx.shadowBlur = 8;
