@@ -14,6 +14,7 @@
 - lot 5 : sept icônes d’interface (son actif/coupé, pause, reprise, paramètres, recherche, position) ; derniers glyphes remplacés par les icônes peintes (inventaire, badges de base, renseignements, historique des missions) ; épave du fourgon dessinée sur son lieu ;
 - lot 6 : éclairage de nuit sur la carte (voile progressif au crépuscule et à l’aube, lampe orientée du survivant, halos chauds de la base, des avant-postes, des tirs et explosions), pluie peinte en deux nappes, éclair peint pendant l’orage, poussière derrière le sprint et le fourgon ; icône d’application peinte (192, 512, Apple), image de partage `og-cover.jpg` et balises Open Graph ;
 - lot 7 : les infrastructures construites apparaissent autour de la base sur la carte (une tour de guet par niveau jusqu’à quatre, atelier, infirmerie, potager, générateur, radio) ; icônes d’application compressées en palette (512 px : 410 → 165 Ko) ;
+- lot 8 : alertes majeures illustrées (vague, siège, nid, sauvetage, aube, alpha, balise, avant-postes, fourgon, recherche, transmissions), quatre nouvelles illustrations d’événement ; les messages courants restent sobres ;
 - `worldSource` `hybrid-openstreetmap` et conservation des lieux `source: "openstreetmap"` à la migration.
 
 ### Modifié

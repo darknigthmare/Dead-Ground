@@ -23,7 +23,7 @@ import {
   isNight
 } from "./geo.js";
 import { portraitForSurvivor, VISUAL_ASSETS } from "./visuals.js";
-import { BESTIARY_ART, DIFFICULTY_ART, ICON_ART, iconMarkup, LOADING_ART, MAP_ART, PANEL_ART, PROP_ART, TUTORIAL_ART } from "./art.js";
+import { BESTIARY_ART, DIFFICULTY_ART, eventArtForNotice, ICON_ART, iconMarkup, LOADING_ART, MAP_ART, PANEL_ART, PROP_ART, TUTORIAL_ART } from "./art.js";
 
 function panelBanner(src) {
   return `<div class="mission-visual-banner" aria-hidden="true"><img src="${src}" alt="" width="960" height="640" loading="lazy" decoding="async" /></div>`;
@@ -835,7 +835,12 @@ export class GameUI {
     const type = String(notification.type ?? "info").replace(/[^a-z0-9_-]/gi, "");
     const title = String(notification.title ?? "");
     const text = String(notification.text ?? "");
-    const className = `notification ${type || "info"}`;
+    const art = eventArtForNotice(title);
+    const className = `notification ${type || "info"}${art ? " has-art" : ""}`;
+    if (element.dataset.art !== (art ?? "")) {
+      element.dataset.art = art ?? "";
+      element.style?.setProperty?.("--notice-art", art ? `url("${art}")` : "none");
+    }
     if (element.className !== className) element.className = className;
     const strong = element.querySelector("strong");
     const small = element.querySelector("small");

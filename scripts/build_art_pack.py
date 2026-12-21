@@ -549,6 +549,11 @@ def main() -> None:
             save_webp(fit(strong_despill(clean_hidden_rgb(key_magenta(Image.open(raw / f"{name}.png")))), 160, 0.96), ASSETS / "props" / f"{name}.webp", 88)
         print("batch7 ok")
 
+    if wanted("batch8"):
+        for name in P.EVENTS_8:
+            save_webp(Image.open(raw / f"{name}.png").convert("RGB").resize((480, 320), Image.LANCZOS), ASSETS / "visuals" / f"{name}.webp", 76)
+        print("batch8 ok")
+
 
 if __name__ == "__main__":
     main()

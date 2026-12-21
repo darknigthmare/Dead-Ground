@@ -80,3 +80,16 @@ test("les icônes restent décoratives et gardent le glyphe historique en secour
   assert.match(markup, /^<img class="art-icon" src="\.\/src\/assets\/icons\/res-food\.webp" alt=""/);
   assert.equal(iconMarkup(undefined, "✚"), "✚");
 });
+
+test("les alertes majeures reçoivent une illustration, pas les messages courants", async () => {
+  const { eventArtForNotice, ART_ASSET_PATHS: paths } = await import("../src/art.js");
+  const { VISUAL_ASSET_PATHS } = await import("../src/visuals.js");
+  const known = new Set([...paths, ...VISUAL_ASSET_PATHS]);
+  for (const title of ["VAGUE 3", "SIÈGE FINAL", "NID ÉRADIQUÉ", "SURVIVANT SECOURU", "AUBE SÉCURISÉE", "ALPHA ÉLIMINÉ", "BALISE PRÊTE", "FOURGON LOCALISÉ", "RECHERCHE TERMINÉE", "NOUVELLES TRANSMISSIONS"]) {
+    const art = eventArtForNotice(title);
+    assert.ok(art && known.has(art), `${title} → ${art}`);
+  }
+  for (const title of ["Tir manqué", "Ressources insuffisantes", "Retour à la base", ""]) {
+    assert.equal(eventArtForNotice(title), null);
+  }
+});

@@ -41,6 +41,31 @@ export const ICON_ART = Object.freeze({
   ui: names("ui-", "icons", ["sound-on", "sound-off", "pause", "play", "settings", "search", "locate"])
 });
 
+// Illustrations des alertes majeures, choisies d'après le titre de la notification.
+export const EVENT_ART = names("evt-", "visuals", ["wave", "nest", "rescue", "dawn"]);
+
+const EVENT_RULES = [
+  [/^(VAGUE|SIÈGE FINAL)/, EVENT_ART.wave],
+  [/^(NID ÉRADIQUÉ|SECTEUR ASSAINI|NETTOYAGE DU NID)/, EVENT_ART.nest],
+  [/^SURVIVANT SECOURU/, EVENT_ART.rescue],
+  [/^(AUBE SÉCURISÉE|Récolte matinale)/, EVENT_ART.dawn],
+  [/^ALPHA ÉLIMINÉ/, `${ROOT}/visuals/bestiary-alpha.webp`],
+  [/^(BALISE PRÊTE|MODULE DE SIGNAL|ÉVACUATION RÉUSSIE)/, `${ROOT}/visuals/tutorial-4.webp`],
+  [/^(AVANT-POSTE ACTIF|RÉSEAU D’AVANT-POSTES)/, `${ROOT}/visuals/panel-outposts.webp`],
+  [/^(FOURGON LOCALISÉ|FOURGON OPÉRATIONNEL|VÉHICULE RÉCUPÉRÉ)/, `${ROOT}/visuals/vehicle-expedition-top.webp`],
+  [/^(RECHERCHE TERMINÉE|ARCHIVES RÉCUPÉRÉES)/, `${ROOT}/visuals/panel-research.webp`],
+  [/^NOUVELLES TRANSMISSIONS/, `${ROOT}/visuals/missions-radio-desk.webp`]
+];
+
+/**
+ * Illustration d'une notification majeure, ou null pour les messages courants.
+ * @param {string} title
+ */
+export function eventArtForNotice(title) {
+  const text = String(title ?? "");
+  return EVENT_RULES.find(([pattern]) => pattern.test(text))?.[1] ?? null;
+}
+
 // Infrastructures construites, dessinées autour de la base sur la carte.
 export const STRUCTURE_MAP_ART = names("map-", "props", ["watchtower", "workshop", "infirmary", "garden", "generator", "radio"]);
 
@@ -72,7 +97,8 @@ export const ART_ASSET_PATHS = Object.freeze([
   ...TUTORIAL_ART,
   ...Object.values(BESTIARY_ART),
   ...Object.values(DECOR_ART),
-  ...Object.values(STRUCTURE_MAP_ART)
+  ...Object.values(STRUCTURE_MAP_ART),
+  ...Object.values(EVENT_ART)
 ]);
 
 /**

@@ -3042,3 +3042,12 @@ button:disabled {
   margin-right: 4px;
   vertical-align: middle;
 }
+
+/* Pack 2.3 · lot 8 : alertes majeures illustrées */
+.notification.has-art {
+  min-height: 64px;
+  background:
+    linear-gradient(90deg, rgba(8, 13, 10, 0.96) 40%, rgba(8, 13, 10, 0.12)),
+    var(--notice-art) right center / 46% auto no-repeat,
+    rgba(8, 13, 10, 0.94);
+}

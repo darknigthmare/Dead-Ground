@@ -286,3 +286,12 @@ BASE_PROPS_7 = {
     "map-generator": "A small diesel power generator seen from directly above: olive metal casing, fuel jerrycans, coiled black cables, a small amber lamp.",
     "map-radio": "A small radio station seen from directly above: a lattice antenna mast base with guy wires, a crate with a field radio, a lime-green light.",
 }
+
+# ---------------------------------------------------------------- lot 8
+
+EVENTS_8 = {
+    "evt-wave": ("1536x1024", "A horde of infected silhouettes advancing across an empty suburban street at dusk toward a lit survivor palisade, red sky."),
+    "evt-nest": ("1536x1024", "A destroyed infected nest in a ruined garage burning down, survivors with flashlights walking away, smoke rising, no gore."),
+    "evt-rescue": ("1536x1024", "A survivor helping an exhausted civilian through the gate of a fortified palisade at night, warm lamp light, relief."),
+    "evt-dawn": ("1536x1024", "Dawn over a fortified survivor compound: guards relieved on a watchtower, a gardener harvesting vegetables, soft golden light."),
+}

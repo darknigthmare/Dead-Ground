@@ -65,6 +65,8 @@ def jobs():
     # lot 7
     for name, desc in P.BASE_PROPS_7.items():
         yield name, "1024x1024", "medium", f"{P.SPRITE} {desc}"
+    for name, (size, desc) in P.EVENTS_8.items():
+        yield name, size, "high", f"{P.ILLUSTRATION} {desc}"
 
 
 def generate(out: Path, name: str, size: str, quality: str, prompt: str) -> str:
