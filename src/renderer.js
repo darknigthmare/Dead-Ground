@@ -1,6 +1,6 @@
 import { POI_TYPES, ZOMBIE_TYPES } from "./constants.js";
 import { distanceMeters, latLngFromLocalMeters, localMeters, offsetMeters } from "./geo.js";
-import { artImage, DECOR_ART, FX_ART, MAP_ART, PROP_ART, TEXTURE_ART } from "./art.js";
+import { artImage, DECOR_ART, FX_ART, MAP_ART, PROP_ART, STRUCTURE_MAP_ART, TEXTURE_ART } from "./art.js";
 import { DECOR_CELL_METERS, decorAt } from "./decor.js";
 import {
   drawSpriteFrame,
@@ -243,6 +243,8 @@ function drawBase(ctx, project, state, visible) {
     ctx.fillText("B", 0, 0);
   }
 
+  drawBaseStructures(ctx, state.base.structures ?? {}, radius);
+
   const trapArt = artImage(MAP_ART.trap);
   const traps = Math.min(12, Math.max(0, Math.floor(state.base.traps ?? 0)));
   if (trapArt && traps > 0) {
@@ -266,6 +268,36 @@ function drawBase(ctx, project, state, visible) {
     ctx.beginPath();
     ctx.arc(0, 0, radius * 1.28 * pulse, 0, Math.PI * 2);
     ctx.stroke();
+  }
+  ctx.restore();
+}
+
+// Emplacements fixes autour de la palissade (angle écran, distance en rayons de base).
+export const BASE_STRUCTURE_SLOTS = Object.freeze({
+  workshop: { angle: Math.PI * 0.82, distance: 1.32 },
+  infirmary: { angle: Math.PI * 1.12, distance: 1.32 },
+  garden: { angle: Math.PI * 0.5, distance: 1.34 },
+  generator: { angle: Math.PI * 1.42, distance: 1.3 },
+  radio: { angle: Math.PI * 1.78, distance: 1.32 },
+  watchtower: { angle: Math.PI * 0.25, distance: 1 }
+});
+
+function drawBaseStructures(ctx, structures, radius) {
+  const baseSize = Math.max(18, Math.min(62, radius * 0.52));
+  ctx.save();
+  ctx.shadowColor = COLORS.shadow;
+  ctx.shadowBlur = 6;
+  for (const [id, slot] of Object.entries(BASE_STRUCTURE_SLOTS)) {
+    const level = Math.max(0, Math.floor(Number(structures[id]) || 0));
+    const image = level > 0 ? artImage(STRUCTURE_MAP_ART[id]) : null;
+    if (!image) continue;
+    const size = baseSize * (1 + Math.min(3, level - 1) * 0.1);
+    // Une tour de guet par niveau (jusqu'à quatre), sur les diagonales de la palissade.
+    const copies = id === "watchtower" ? Math.min(4, level) : 1;
+    for (let index = 0; index < copies; index += 1) {
+      const angle = slot.angle + index * Math.PI / 2;
+      ctx.drawImage(image, Math.cos(angle) * radius * slot.distance - size / 2, Math.sin(angle) * radius * slot.distance - size / 2, size, size);
+    }
   }
   ctx.restore();
 }

@@ -41,6 +41,9 @@ export const ICON_ART = Object.freeze({
   ui: names("ui-", "icons", ["sound-on", "sound-off", "pause", "play", "settings", "search", "locate"])
 });
 
+// Infrastructures construites, dessinées autour de la base sur la carte.
+export const STRUCTURE_MAP_ART = names("map-", "props", ["watchtower", "workshop", "infirmary", "garden", "generator", "radio"]);
+
 export const DECOR_ART = names("decor-", "props", ["car-wreck", "burnt-car", "barricade", "debris", "tent", "dead-tree"]);
 
 export const BESTIARY_ART = names("bestiary-", "visuals", [
@@ -68,7 +71,8 @@ export const ART_ASSET_PATHS = Object.freeze([
   ...Object.values(DIFFICULTY_ART),
   ...TUTORIAL_ART,
   ...Object.values(BESTIARY_ART),
-  ...Object.values(DECOR_ART)
+  ...Object.values(DECOR_ART),
+  ...Object.values(STRUCTURE_MAP_ART)
 ]);
 
 /**
@@ -103,7 +107,7 @@ export function artImage(src) {
 }
 
 export function preloadMapArt() {
-  for (const src of [...Object.values(PROP_ART), ...Object.values(MAP_ART), ...Object.values(FX_ART), ...Object.values(TEXTURE_ART), ...Object.values(DECOR_ART)]) {
+  for (const src of [...Object.values(PROP_ART), ...Object.values(MAP_ART), ...Object.values(FX_ART), ...Object.values(TEXTURE_ART), ...Object.values(DECOR_ART), ...Object.values(STRUCTURE_MAP_ART)]) {
     artImage(src);
   }
 }

@@ -521,7 +521,8 @@ def main() -> None:
         icon = Image.open(raw / "app-icon.png").convert("RGB")
         icon = icon.crop((70, 70, icon.width - 70, icon.height - 70))  # coins arrondis peints → plein cadre (maskable)
         for size, name in [(512, "icon-512.png"), (192, "icon-192.png"), (180, "apple-touch-icon.png")]:
-            icon.resize((size, size), Image.LANCZOS).save(root / name, optimize=True)
+            # Palette de 256 couleurs avec diffusion : ~3× plus léger pour le cache PWA.
+            icon.resize((size, size), Image.LANCZOS).quantize(256, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.FLOYDSTEINBERG).save(root / name, optimize=True)
         menu = Image.open(ASSETS / "visuals" / "menu-sector-fall.webp").convert("RGB")
         w, h = menu.size
         crop_h = int(w * 630 / 1200)
@@ -542,6 +543,11 @@ def main() -> None:
         rain = make_seamless(Image.open(raw / "tex-rain.png"), 512).convert("L")
         save_webp(rain.convert("RGB"), ASSETS / "textures" / "tex-rain.webp", 78)
         print("batch6 ok")
+
+    if wanted("batch7"):
+        for name in P.BASE_PROPS_7:
+            save_webp(fit(strong_despill(clean_hidden_rgb(key_magenta(Image.open(raw / f"{name}.png")))), 160, 0.96), ASSETS / "props" / f"{name}.webp", 88)
+        print("batch7 ok")
 
 
 if __name__ == "__main__":

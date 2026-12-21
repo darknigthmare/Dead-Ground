@@ -12,8 +12,10 @@ import {
   TUTORIAL_ART,
   ICON_ART,
   iconMarkup,
-  PROP_ART
+  PROP_ART,
+  STRUCTURE_MAP_ART
 } from "../src/art.js";
+import { BASE_STRUCTURE_SLOTS } from "../src/renderer.js";
 import {
   CRAFTING_RECIPES,
   MISSION_TYPES,
@@ -43,6 +45,12 @@ test("chaque système de jeu possède son illustration ou son icône", () => {
   assert.deepEqual(Object.keys(DIFFICULTY_ART).sort(), Object.values(DIFFICULTIES).map((item) => item.id).sort());
   assert.equal(TUTORIAL_ART.length, TUTORIAL_STEPS.length);
   assert.deepEqual(Object.keys(BESTIARY_ART).sort(), Object.keys(ZOMBIE_TYPES).sort());
+  assert.deepEqual(
+    [...Object.keys(STRUCTURE_MAP_ART), "wall"].sort(),
+    Object.keys(STRUCTURES).sort(),
+    "chaque infrastructure (hors palissade, déjà dessinée) a son décor de carte"
+  );
+  assert.deepEqual(Object.keys(BASE_STRUCTURE_SLOTS).sort(), Object.keys(STRUCTURE_MAP_ART).sort());
   assert.deepEqual(Object.keys(ICON_ART.ui), ["sound-on", "sound-off", "pause", "play", "settings", "search", "locate"]);
   assert.deepEqual(Object.keys(ICON_ART.conditions), ["bleeding", "sprain", "fracture", "vehicle"]);
   assert.deepEqual(Object.keys(DECOR_ART).sort(), DECOR_KINDS.map((kind) => kind.id).sort());

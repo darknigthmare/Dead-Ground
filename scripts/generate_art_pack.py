@@ -62,6 +62,9 @@ def jobs():
     for name, desc in P.FX_6.items():
         yield name, "1024x1024", "medium", f"{desc} {P.CHROMA}"
     yield "tex-rain", "1024x1024", "medium", P.RAIN
+    # lot 7
+    for name, desc in P.BASE_PROPS_7.items():
+        yield name, "1024x1024", "medium", f"{P.SPRITE} {desc}"
 
 
 def generate(out: Path, name: str, size: str, quality: str, prompt: str) -> str:

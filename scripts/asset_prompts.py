@@ -275,3 +275,14 @@ RAIN = (
     "Seamless tileable texture: thin diagonal white rain streaks of varied length on a pure black background, "
     "slanted about 15 degrees, even density, no objects, fills the frame edge to edge."
 )
+
+# ---------------------------------------------------------------- lot 7
+
+BASE_PROPS_7 = {
+    "map-watchtower": "A small square wooden watchtower seen from directly above: plank platform with a corrugated metal roof corner, sandbags, a ladder.",
+    "map-workshop": "A small improvised workshop shed seen from directly above: corrugated metal roof, workbench, tools, scrap metal and a vice outside.",
+    "map-infirmary": "A small field infirmary tent seen from directly above: white canvas tent with a plain red cross on the roof, two cots beside it.",
+    "map-garden": "A small rectangular vegetable garden plot seen from directly above: rows of green crops in dark soil, a watering can, a wooden border.",
+    "map-generator": "A small diesel power generator seen from directly above: olive metal casing, fuel jerrycans, coiled black cables, a small amber lamp.",
+    "map-radio": "A small radio station seen from directly above: a lattice antenna mast base with guy wires, a crate with a field radio, a lime-green light.",
+}
