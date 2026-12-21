@@ -2830,3 +2830,31 @@ button:disabled {
     margin: 12px 0;
   }
 }
+
+/* Pack graphique 2.3 : icônes peintes, rendues dans les cases historiques. */
+.art-icon {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .6));
+}
+
+.resource-item > span {
+  width: 22px;
+  height: 22px;
+}
+
+.structure-icon .art-icon,
+.expedition-icon .art-icon,
+.recipe-card > span .art-icon,
+.research-card > span .art-icon,
+.mission-card > span .art-icon {
+  width: 30px;
+  height: 30px;
+}
+
+.poi-icon .art-icon {
+  width: 38px;
+  height: 38px;
+}

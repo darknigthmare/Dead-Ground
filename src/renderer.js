@@ -1,7 +1,9 @@
 import { POI_TYPES, ZOMBIE_TYPES } from "./constants.js";
 import { distanceMeters, offsetMeters } from "./geo.js";
+import { artImage, FX_ART, MAP_ART, PROP_ART } from "./art.js";
 import {
   drawSpriteFrame,
+  smoothedHeading,
   stableAnimationOffset,
   spriteScaleForZoom
 } from "./sprites.js";
@@ -122,17 +124,42 @@ function drawBase(ctx, project, state, visible) {
     ctx.stroke();
   }
 
-  ctx.fillStyle = "rgba(10, 20, 13, .9)";
-  ctx.strokeStyle = COLORS.base;
-  ctx.lineWidth = 2;
-  polygon(ctx, 0, 0, 14, 6, Math.PI / 6);
-  ctx.fill();
-  ctx.stroke();
-  ctx.fillStyle = COLORS.base;
-  ctx.font = "bold 14px ui-monospace, monospace";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillText("B", 0, 0);
+  const baseArt = artImage(MAP_ART.base);
+  if (baseArt) {
+    const size = Math.max(46, Math.min(260, radius * 2.1));
+    ctx.shadowColor = COLORS.shadow;
+    ctx.shadowBlur = 10;
+    ctx.drawImage(baseArt, -size / 2, -size / 2, size, size);
+    ctx.shadowBlur = 0;
+  } else {
+    ctx.fillStyle = "rgba(10, 20, 13, .9)";
+    ctx.strokeStyle = COLORS.base;
+    ctx.lineWidth = 2;
+    polygon(ctx, 0, 0, 14, 6, Math.PI / 6);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = COLORS.base;
+    ctx.font = "bold 14px ui-monospace, monospace";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("B", 0, 0);
+  }
+
+  const trapArt = artImage(MAP_ART.trap);
+  const traps = Math.min(12, Math.max(0, Math.floor(state.base.traps ?? 0)));
+  if (trapArt && traps > 0) {
+    const trapSize = Math.max(12, Math.min(30, radius * 0.32));
+    for (let index = 0; index < traps; index += 1) {
+      const angle = (index / traps) * Math.PI * 2 + 0.35;
+      ctx.drawImage(trapArt, Math.cos(angle) * (radius + 12) - trapSize / 2, Math.sin(angle) * (radius + 12) - trapSize / 2, trapSize, trapSize);
+    }
+  }
+
+  const beaconArt = state.campaign?.beaconBuilt ? artImage(MAP_ART.beacon) : null;
+  if (beaconArt) {
+    const beaconSize = Math.max(20, Math.min(56, radius * 0.6));
+    ctx.drawImage(beaconArt, radius * 0.42 - beaconSize / 2, -radius * 0.42 - beaconSize / 2, beaconSize, beaconSize);
+  }
 
   if (state.wave.active) {
     const pulse = 1 + Math.sin(performanceNow() * 0.006) * 0.08;
@@ -175,7 +202,8 @@ function drawPois(ctx, project, state, visible, options) {
     if (!point || !visible(point)) continue;
     const config = POI_TYPES[poi.type] ?? POI_TYPES.house;
     const selected = poi.id === state.selectedPoiId;
-    const radius = selected ? 16 : 12;
+    const propArt = artImage(PROP_ART[poi.type] ?? PROP_ART.house);
+    const radius = (selected ? 16 : 12) * (propArt ? 1.55 : 1);
     const hasNest = Boolean(poi.nest?.active);
     const hasSignal = Boolean(poi.campaignSignalPart && !poi.signalPartCollected);
 
@@ -222,6 +250,9 @@ function drawPois(ctx, project, state, visible, options) {
       ctx.setLineDash([]);
     }
 
+    if (propArt) {
+      drawPoiArt(ctx, propArt, poi, radius, hasNest, hasSignal);
+    } else {
     ctx.shadowColor = COLORS.shadow;
     ctx.shadowBlur = 8;
     ctx.fillStyle = poi.outpost
@@ -255,10 +286,13 @@ function drawPois(ctx, project, state, visible, options) {
     ctx.textBaseline = "middle";
     const icon = poi.outpost ? "⌂" : hasNest ? "⌬" : poi.vehicleWreck && !state.vehicle.discovered ? "▰" : poi.looted ? "✓" : config.icon;
     ctx.fillText(icon, 0, 0);
+    }
 
     if (selected || zoom >= 18.2) {
-      const text = poi.outpost ? "Avant-poste" : hasNest ? `Nid infecté ${poi.nest.strength}` : poi.looted ? "Fouillé" : config.label;
       ctx.font = "600 11px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      const text = poi.outpost ? "Avant-poste" : hasNest ? `Nid infecté ${poi.nest.strength}` : poi.looted ? "Fouillé" : config.label;
       const metrics = ctx.measureText(text);
       const boxWidth = metrics.width + 12;
       ctx.fillStyle = "rgba(5,9,7,.86)";
@@ -298,7 +332,7 @@ function drawZombies(ctx, project, state, visible, options) {
           : zombieIsMoving(zombie, state, config)
             ? "move"
             : "idle";
-    const heading = action?.heading ?? zombie.heading ?? 0;
+    const heading = smoothedHeading(zombie.id, action?.heading ?? zombie.heading ?? 0, animationNow(options), options.reducedMotion);
     const progress = action ? effectProgress(action) : undefined;
     const scale = spriteScaleForZoom(options.zoom);
 
@@ -420,7 +454,7 @@ function drawPlayer(ctx, project, state, visible, options) {
         : state.player.target && !state.activity
           ? state.movementMode === "sprint" ? "sprint" : "walk"
           : "idle";
-  const heading = action?.heading ?? state.player.heading ?? 0;
+  const heading = smoothedHeading("player", action?.heading ?? state.player.heading ?? 0, animationNow(options), options.reducedMotion);
   const progress = action ? effectProgress(action) : undefined;
   const scale = spriteScaleForZoom(options.zoom);
   const useVehicle = state.vehicle.active && !terminal;
@@ -433,7 +467,7 @@ function drawPlayer(ctx, project, state, visible, options) {
       ctx,
       "vehicle",
       state.player.target ? "drive" : "idle",
-      state.vehicle.heading ?? state.player.heading ?? 0,
+      smoothedHeading("vehicle-active", state.vehicle.heading ?? state.player.heading ?? 0, animationNow(options), options.reducedMotion),
       animationNow(options),
       {
         displaySize: 62 * scale,
@@ -506,6 +540,13 @@ function drawAnimatedCorpses(ctx, project, state, visible, options) {
     ctx.save();
     ctx.translate(point.x, point.y);
     const alpha = Math.min(1, Math.max(0.22, effect.ttl / Math.max(0.01, effect.maxTtl) * 1.6));
+    const stain = artImage(FX_ART.stain);
+    if (stain) {
+      const stainSize = (effect.entityType === "alpha" ? 54 : 32) * spriteScaleForZoom(options.zoom) * Math.min(1, effectProgress(effect) * 2.2);
+      ctx.globalAlpha = alpha * .55;
+      ctx.drawImage(stain, -stainSize / 2, -stainSize / 2, stainSize, stainSize);
+      ctx.globalAlpha = 1;
+    }
     const spriteDrawn = drawSpriteFrame(ctx, effect.entityType, "death", effect.heading ?? 0, animationNow(options), {
       displaySize: (effect.entityType === "alpha" ? 66 : effect.entityType === "armored" ? 52 : effect.entityType === "brute" ? 48 : 40) * spriteScaleForZoom(options.zoom),
       progress: effectProgress(effect),
@@ -622,6 +663,11 @@ function drawEffects(ctx, project, state, visible) {
       ctx.moveTo(from.x, from.y);
       ctx.lineTo(to.x, to.y);
       ctx.stroke();
+      const angle = Math.atan2(to.y - from.y, to.x - from.x);
+      if (progress < .45) {
+        drawFxSprite(ctx, FX_ART.muzzle, from.x + Math.cos(angle) * 14, from.y + Math.sin(angle) * 14, 22 * (1 - progress), angle + Math.PI / 2, 1 - progress * 2);
+      }
+      drawFxSprite(ctx, FX_ART.spark, to.x, to.y, 10 + progress * 10, angle, 1 - progress);
     } else if (effect.type === "melee") {
       ctx.strokeStyle = "#ffffff";
       ctx.lineWidth = 3;
@@ -639,12 +685,16 @@ function drawEffects(ctx, project, state, visible) {
       ctx.setLineDash([]);
       const x = from.x + (to.x - from.x) * progress;
       const y = from.y + (to.y - from.y) * progress;
-      ctx.fillStyle = COLORS.poison;
-      ctx.beginPath();
-      ctx.arc(x, y, 4 + progress * 2, 0, Math.PI * 2);
-      ctx.fill();
+      if (!drawFxSprite(ctx, FX_ART.acid, x, y, 14 + progress * 8, progress * 6, 1)) {
+        ctx.fillStyle = COLORS.poison;
+        ctx.beginPath();
+        ctx.arc(x, y, 4 + progress * 2, 0, Math.PI * 2);
+        ctx.fill();
+      }
     } else if (effect.type === "explosion") {
       const radius = 8 + progress * 34;
+      drawFxSprite(ctx, FX_ART.blast, to.x, to.y, radius * 2.4, progress, 1 - progress * .6);
+      drawFxSprite(ctx, FX_ART.smoke, to.x, to.y - progress * 12, radius * 2.8, -progress, progress * .7);
       ctx.fillStyle = `rgba(255,184,70,${Math.max(0, .28 - progress * .2)})`;
       ctx.strokeStyle = progress < .45 ? "#fff2aa" : "#ff8757";
       ctx.lineWidth = 3;
@@ -660,6 +710,7 @@ function drawEffects(ctx, project, state, visible) {
         ctx.stroke();
       }
     } else if (["hit", "kill", "impact", "player-hit", "scream"].includes(effect.type)) {
+      if (effect.type === "hit" || effect.type === "impact") drawFxSprite(ctx, FX_ART.spark, to.x, to.y, 16 + progress * 10, progress * 2, 1);
       const baseRadius = effect.type === "scream" ? 18 : effect.type === "explosion" ? 12 : effect.type === "kill" ? 10 : 6;
       const growth = effect.type === "scream" ? 55 : effect.type === "explosion" ? 38 : 18;
       ctx.strokeStyle = effect.type === "player-hit" ? "#ffffff" : effect.type === "explosion" ? "#ffcf5a" : COLORS.hit;
@@ -722,6 +773,46 @@ function drawWeatherForeground(ctx, state, viewport) {
     }
   }
   ctx.restore();
+}
+
+function drawPoiArt(ctx, image, poi, radius, hasNest, hasSignal) {
+  const size = radius * 2.3;
+  ctx.save();
+  ctx.shadowColor = COLORS.shadow;
+  ctx.shadowBlur = 9;
+  if (poi.looted && !poi.outpost) ctx.globalAlpha *= .58;
+  ctx.drawImage(image, -size / 2, -size / 2, size, size);
+  ctx.restore();
+  const overlay = hasNest ? artImage(MAP_ART.nest) : poi.outpost ? artImage(MAP_ART.outpost) : null;
+  if (overlay) {
+    const overlaySize = size * (hasNest ? .78 : .55);
+    ctx.drawImage(overlay, hasNest ? -overlaySize / 2 : size * .18, hasNest ? -overlaySize / 2 : size * .1, overlaySize, overlaySize);
+  }
+  const signal = hasSignal ? artImage(MAP_ART.signal) : null;
+  if (signal) ctx.drawImage(signal, -size * .5, size * .12, size * .4, size * .4);
+  if (poi.looted && !poi.outpost && !hasNest) {
+    ctx.fillStyle = "rgba(5,9,7,.86)";
+    ctx.beginPath();
+    ctx.arc(size * .34, -size * .34, 7, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = COLORS.looted;
+    ctx.font = "bold 10px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("✓", size * .34, -size * .34);
+  }
+}
+
+function drawFxSprite(ctx, src, x, y, size, rotation, alpha) {
+  const image = artImage(src);
+  if (!image || alpha <= 0 || size <= 0) return false;
+  ctx.save();
+  ctx.globalAlpha *= Math.min(1, alpha);
+  ctx.translate(x, y);
+  ctx.rotate(rotation);
+  ctx.drawImage(image, -size / 2, -size / 2, size, size);
+  ctx.restore();
+  return true;
 }
 
 function polygon(ctx, x, y, radius, sides, rotation = 0) {

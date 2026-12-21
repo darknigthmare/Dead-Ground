@@ -4,6 +4,10 @@ import {
   localMeters
 } from "../geo.js";
 import { stableNoise } from "../rng.js";
+import { artImage, TEXTURE_ART } from "../art.js";
+
+// Taille réelle couverte par une répétition de texture, en mètres.
+const TEXTURE_METERS = Object.freeze({ ground: 48, asphalt: 14, roof: 22, tiles: 9, rubble: 30 });
 
 export class FallbackMapAdapter {
   constructor({ container, center, onClick, onStatus, seed = 1337, reducedMotion = false }) {
@@ -18,6 +22,8 @@ export class FallbackMapAdapter {
     this.seed = seed >>> 0;
     this.reducedMotion = Boolean(reducedMotion);
     this.animationTimeMs = 0;
+    /** @type {Map<string, CanvasPattern>} */
+    this.patterns = new Map();
     this.pixelsPerMeter = 1.05;
     this.dragging = false;
     this.dragMoved = false;
@@ -152,10 +158,12 @@ export class FallbackMapAdapter {
     const width = this.width;
     const height = this.height;
     ctx.clearRect(0, 0, width, height);
-    ctx.fillStyle = "#273226";
+    const centerFromOrigin = localMeters(this.origin, this.center);
+    const ground = this.texturePattern(ctx, "ground", centerFromOrigin);
+    const textured = Boolean(ground);
+    ctx.fillStyle = ground ?? "#273226";
     ctx.fillRect(0, 0, width, height);
 
-    const centerFromOrigin = localMeters(this.origin, this.center);
     const halfWorldX = width / (2 * this.pixelsPerMeter);
     const halfWorldY = height / (2 * this.pixelsPerMeter);
     const cellSize = 150;
@@ -173,8 +181,14 @@ export class FallbackMapAdapter {
         const green = Math.round(37 + noise * 24);
         const red = Math.round(33 + noise * 18);
         const blue = Math.round(27 + noise * 12);
-        ctx.fillStyle = `rgb(${red}, ${green}, ${blue})`;
+        ctx.fillStyle = textured ? `rgba(${red}, ${green}, ${blue}, .38)` : `rgb(${red}, ${green}, ${blue})`;
         ctx.fillRect(x, y, sizePx, sizePx);
+        if (textured && noise < 0.16) {
+          ctx.fillStyle = this.texturePattern(ctx, "rubble", centerFromOrigin);
+          ctx.globalAlpha = .55;
+          ctx.fillRect(x, y, sizePx, sizePx);
+          ctx.globalAlpha = 1;
+        }
 
         if (noise > 0.54) this.drawCellBuildings(ctx, cellX, cellY, x, y, sizePx, noise);
       }
@@ -182,6 +196,31 @@ export class FallbackMapAdapter {
 
     this.drawRoads(ctx, centerFromOrigin);
     this.drawVignette(ctx, width, height);
+  }
+
+  /**
+   * Motif de texture ancré au monde (il glisse avec la carte et suit le zoom),
+   * ou ancré à l'origine locale du contexte quand centerFromOrigin est null.
+   * @returns {CanvasPattern | null}
+   */
+  texturePattern(ctx, id, centerFromOrigin) {
+    const image = artImage(TEXTURE_ART[id]);
+    if (!image || typeof ctx.createPattern !== "function") return null;
+    let pattern = this.patterns.get(id);
+    if (!pattern) {
+      pattern = ctx.createPattern(image, "repeat");
+      if (!pattern) return null;
+      this.patterns.set(id, pattern);
+    }
+    if (typeof DOMMatrix !== "undefined" && typeof pattern.setTransform === "function") {
+      const scale = (TEXTURE_METERS[id] * this.pixelsPerMeter) / image.width;
+      const matrix = new DOMMatrix();
+      if (centerFromOrigin) {
+        matrix.translateSelf(this.width / 2 - centerFromOrigin.x * this.pixelsPerMeter, this.height / 2 + centerFromOrigin.y * this.pixelsPerMeter);
+      }
+      pattern.setTransform(matrix.scaleSelf(scale, scale));
+    }
+    return pattern;
   }
 
   drawCellBuildings(ctx, cellX, cellY, x, y, sizePx, noise) {
@@ -196,7 +235,10 @@ export class FallbackMapAdapter {
       ctx.save();
       ctx.translate(bx, by);
       ctx.rotate((n1 - 0.5) * 0.35);
-      ctx.fillStyle = noise > 0.78 ? "rgba(127,119,100,.58)" : "rgba(92,92,78,.55)";
+      const roof = this.texturePattern(ctx, n2 > 0.55 ? "tiles" : "roof", null);
+      ctx.fillStyle = "rgba(0,0,0,.45)";
+      ctx.fillRect(-bw / 2 + 3, -bh / 2 + 3, bw, bh);
+      ctx.fillStyle = roof ?? (noise > 0.78 ? "rgba(127,119,100,.58)" : "rgba(92,92,78,.55)");
       ctx.strokeStyle = "rgba(18,21,17,.62)";
       ctx.lineWidth = 1;
       ctx.fillRect(-bw / 2, -bh / 2, bw, bh);
@@ -231,7 +273,7 @@ export class FallbackMapAdapter {
       ctx.moveTo(a.x, a.y);
       ctx.lineTo(b.x, b.y);
       ctx.stroke();
-      ctx.strokeStyle = "rgba(88,91,84,.88)";
+      ctx.strokeStyle = this.texturePattern(ctx, "asphalt", centerFromOrigin) ?? "rgba(88,91,84,.88)";
       ctx.lineWidth = road.width * p;
       ctx.stroke();
       ctx.strokeStyle = "rgba(184,174,121,.45)";

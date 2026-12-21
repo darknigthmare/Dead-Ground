@@ -1,0 +1,57 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile, stat } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
+import path from "node:path";
+
+import {
+  ART_ASSET_PATHS,
+  ICON_ART,
+  iconMarkup,
+  PROP_ART
+} from "../src/art.js";
+import {
+  CRAFTING_RECIPES,
+  MISSION_TYPES,
+  POI_TYPES,
+  RESEARCH_TECHS,
+  RESOURCE_META,
+  STRUCTURES,
+  WEATHER_TYPES
+} from "../src/constants.js";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+
+test("chaque système de jeu possède son illustration ou son icône", () => {
+  assert.deepEqual(Object.keys(PROP_ART).sort(), Object.keys(POI_TYPES).sort());
+  assert.deepEqual(Object.keys(ICON_ART.resources).sort(), Object.keys(RESOURCE_META).sort());
+  assert.deepEqual(Object.keys(ICON_ART.structures).sort(), Object.keys(STRUCTURES).sort());
+  assert.deepEqual(Object.keys(ICON_ART.research).sort(), Object.keys(RESEARCH_TECHS).sort());
+  assert.deepEqual(Object.keys(ICON_ART.recipes).sort(), Object.keys(CRAFTING_RECIPES).sort());
+  assert.deepEqual(Object.keys(ICON_ART.weather).sort(), Object.keys(WEATHER_TYPES).sort());
+  assert.deepEqual(Object.keys(ICON_ART.missions).sort(), Object.keys(MISSION_TYPES).sort());
+});
+
+test("les fichiers du pack existent, sont des WebP légers et sont tous mis en cache hors ligne", async () => {
+  assert.equal(new Set(ART_ASSET_PATHS).size, ART_ASSET_PATHS.length);
+  const worker = await readFile(path.join(root, "service-worker.js"), "utf8");
+  let total = 0;
+  for (const assetPath of ART_ASSET_PATHS) {
+    assert.match(assetPath, /^\.\/src\/assets\/(?:props|fx|textures|icons|visuals)\/[\w-]+\.webp$/);
+    const buffer = await readFile(path.join(root, assetPath.slice(2)));
+    assert.equal(buffer.subarray(0, 4).toString("ascii"), "RIFF", `${assetPath}: RIFF`);
+    assert.equal(buffer.subarray(8, 12).toString("ascii"), "WEBP", `${assetPath}: WEBP`);
+    const { size } = await stat(path.join(root, assetPath.slice(2)));
+    assert.ok(size > 800, `${assetPath} paraît vide`);
+    assert.ok(size < 160_000, `${assetPath} est trop lourd`);
+    total += size;
+    assert.ok(worker.includes(`"${assetPath}"`), `${assetPath} absent du shell PWA`);
+  }
+  assert.ok(total < 3_000_000, `poids total du pack ${total}`);
+});
+
+test("les icônes restent décoratives et gardent le glyphe historique en secours", () => {
+  const markup = iconMarkup(ICON_ART.resources.food, "🥫");
+  assert.match(markup, /^<img class="art-icon" src="\.\/src\/assets\/icons\/res-food\.webp" alt=""/);
+  assert.equal(iconMarkup(undefined, "✚"), "✚");
+});

@@ -23,6 +23,16 @@ import {
   isNight
 } from "./geo.js";
 import { portraitForSurvivor, VISUAL_ASSETS } from "./visuals.js";
+import { ICON_ART, iconMarkup, LOADING_ART, PANEL_ART, PROP_ART } from "./art.js";
+
+function panelBanner(src) {
+  return `<div class="mission-visual-banner" aria-hidden="true"><img src="${src}" alt="" width="960" height="640" loading="lazy" decoding="async" /></div>`;
+}
+
+function poiIconMarkup(poi, config) {
+  if (poi.nest?.active) return iconMarkup(ICON_ART.missions.nest, "⌬");
+  return iconMarkup(PROP_ART[poi.type], poi.outpost ? "⌂" : config.icon);
+}
 
 export class GameUI {
   constructor(root, callbacks = {}) {
@@ -590,7 +600,12 @@ export class GameUI {
     this.shell.classList.toggle("night-active", night);
     for (const id of Object.keys(WEATHER_TYPES)) this.shell.classList.toggle(`weather-${id}`, state.weather?.type === id);
     const weather = WEATHER_TYPES[state.weather?.type] ?? WEATHER_TYPES.clear;
-    this.root.querySelector("#weather-icon").textContent = weather.icon;
+    const weatherIcon = this.root.querySelector("#weather-icon");
+    const weatherKey = WEATHER_TYPES[state.weather?.type] ? state.weather.type : "clear";
+    if (weatherIcon.dataset.weather !== weatherKey) {
+      weatherIcon.dataset.weather = weatherKey;
+      weatherIcon.innerHTML = iconMarkup(ICON_ART.weather[weatherKey], weather.icon);
+    }
     this.root.querySelector("#weather-label").textContent = weather.label;
     const weatherSummary = `${weather.label}. ${weather.description} Encore ${Math.max(1, Math.round(state.weather?.remainingMinutes ?? 0))} minutes de jeu.`;
     this.root.querySelector("#weather-card").title = weatherSummary;
@@ -622,9 +637,12 @@ export class GameUI {
 
   renderResources(resources) {
     const strip = this.root.querySelector("#resource-strip");
+    const key = Object.keys(RESOURCE_META).map((id) => Math.floor(resources[id] ?? 0)).join("|");
+    if (strip.dataset.key === key) return;
+    strip.dataset.key = key;
     strip.innerHTML = Object.entries(RESOURCE_META).map(([id, meta]) => `
       <div class="resource-item" role="group" aria-label="${escapeHtml(meta.label)} : ${Math.floor(resources[id] ?? 0)}" title="${escapeHtml(meta.label)}">
-        <span aria-hidden="true">${meta.icon}</span><b>${Math.floor(resources[id] ?? 0)}</b><small>${escapeHtml(meta.label)}</small>
+        <span aria-hidden="true">${iconMarkup(ICON_ART.resources[id], meta.icon)}</span><b>${Math.floor(resources[id] ?? 0)}</b><small>${escapeHtml(meta.label)}</small>
       </div>
     `).join("");
   }
@@ -714,7 +732,7 @@ export class GameUI {
 
     card.innerHTML = `
       <button class="close-card" type="button" data-action="clear-poi" aria-label="Fermer">×</button>
-      <span class="poi-icon">${poi.outpost ? "⌂" : poi.nest?.active ? "⌬" : config.icon}</span>
+      <span class="poi-icon" aria-hidden="true">${poiIconMarkup(poi, config)}</span>
       <div class="poi-copy">
         <small>${poi.looted ? "ZONE SÉCURISÉE" : "OBJECTIF D’EXPÉDITION"}</small>
         <strong>${escapeHtml(poi.name)}</strong>
@@ -955,6 +973,7 @@ export class GameUI {
       </section>
       <section class="base-overview">
         <div class="panel-title"><div><small>CENTRE DE COMMANDEMENT</small><h2>Position fortifiée</h2></div><span>${base.survivors} survivants</span></div>
+        ${panelBanner(PANEL_ART.base)}
         <div class="base-stat"><span>Structure</span><div class="meter"><i style="width:${baseRatio * 100}%"></i></div><b>${Math.ceil(base.health)}/${base.maxHealth}</b></div>
         <div class="base-stat"><span>Palissade</span><div class="meter wall"><i style="width:${wallRatio * 100}%"></i></div><b>${base.wallMaxHealth > 0 ? `${Math.ceil(base.wallHealth)}/${base.wallMaxHealth}` : "ABSENTE"}</b></div>
         <div class="base-stat"><span>Moral</span><div class="meter morale"><i style="width:${base.morale}%"></i></div><b>${Math.round(base.morale)}%</b></div>
@@ -976,7 +995,7 @@ export class GameUI {
           const affordable = cost ? canAfford(state.resources, cost) : false;
           return `
             <article class="structure-card ${maxed ? "maxed" : ""}">
-              <span class="structure-icon">${definition.icon}</span>
+              <span class="structure-icon" aria-hidden="true">${iconMarkup(ICON_ART.structures[id], definition.icon)}</span>
               <div class="structure-copy"><strong>${escapeHtml(definition.label)}</strong><small>${escapeHtml(definition.description)}</small><div class="level-pips">${Array.from({ length: definition.maxLevel }, (_, index) => `<i class="${index < level ? "active" : ""}"></i>`).join("")}</div></div>
               <div class="structure-action">
                 ${maxed ? `<b>MAX</b>` : `<small>${formatCost(cost)}</small><button type="button" data-structure-id="${id}" ${!state.player.atBase || !affordable ? "disabled" : ""}>NIV. ${level + 1}</button>`}
@@ -1007,6 +1026,7 @@ export class GameUI {
     const radioRange = 1450 + state.base.structures.radio * 350 + scouts * 90 + (state.research.unlocked.includes("radioNetwork") ? 320 : 0);
     this.panelContent.innerHTML = `
       <div class="panel-title"><div><small>CARTE TACTIQUE</small><h2>Expéditions</h2></div><span>${pois.filter((poi) => !poi.looted || poi.nest?.active).length} zones actives · ${state.pois.filter((poi) => poi.realPlace).length} réelles</span></div>
+      ${panelBanner(state.pois.some((poi) => poi.nest?.active) ? PANEL_ART.threat : PANEL_ART.outposts)}
       <div class="expedition-summary"><span>Portée radio</span><b>${formatDistance(radioRange)}</b><span>Butins</span><b>${state.locationsLooted}</b><span>Nids</span><b>${state.pois.filter((poi) => poi.nest?.active).length}</b><span>Avant-postes</span><b>${state.pois.filter((poi) => poi.outpost).length}</b></div>
       <div class="expedition-list">
         ${pois.map((poi) => {
@@ -1015,7 +1035,7 @@ export class GameUI {
           const status = poi.nest?.active ? `NID ${poi.nest.strength}` : poi.outpost ? "AVANT-POSTE" : poi.missionMarker ? "MISSION" : poi.campaignSignalPart && !poi.signalPartCollected ? "SIGNAL" : poi.looted ? "VIDE" : "BUTIN";
           return `
             <article class="expedition-card ${poi.id === state.selectedPoiId ? "selected" : ""} ${poi.looted ? "looted" : ""} ${poi.nest?.active ? "nest" : ""} ${poi.outpost ? "outpost" : ""}" data-poi-id="${poi.id}">
-              <span class="expedition-icon">${poi.outpost ? "⌂" : poi.nest?.active ? "⌬" : poi.looted ? "✓" : config.icon}</span>
+              <span class="expedition-icon" aria-hidden="true">${poi.looted && !poi.outpost && !poi.nest?.active ? "✓" : poiIconMarkup(poi, config)}</span>
               <div><strong>${escapeHtml(poi.name)}</strong><small>${formatDistance(distance)} · ${"◆".repeat(poi.danger)}${"◇".repeat(5 - poi.danger)}${poi.realPlace ? " · RÉEL" : ""}</small><em>${status}</em></div>
               <button type="button" data-poi-id="${poi.id}" data-command="travel">PARTIR</button>
             </article>
@@ -1029,6 +1049,7 @@ export class GameUI {
     const roleCounts = Object.fromEntries(Object.keys(SURVIVOR_ROLES).map((id) => [id, state.base.roster.filter((survivor) => survivor.role === id).length]));
     this.panelContent.innerHTML = `
       <div class="panel-title"><div><small>COMMUNAUTÉ</small><h2>Survivants & affectations</h2></div><span>${state.base.roster.length} personnes</span></div>
+      ${panelBanner(PANEL_ART.community)}
       <div class="role-summary">${Object.entries(SURVIVOR_ROLES).filter(([id]) => id !== "idle").map(([id, role]) => `<span title="${escapeHtml(role.description)}">${role.icon} ${roleCounts[id] ?? 0}</span>`).join("")}</div>
       <p class="panel-description">Les rôles modifient directement défense, soins, coûts, exploration et production. Les affectations se changent uniquement à la base.</p>
       <div class="survivor-list">
@@ -1070,6 +1091,7 @@ export class GameUI {
       );
     this.panelContent.innerHTML = `
       <div class="panel-title"><div><small>FABRICATION & LOGISTIQUE</small><h2>Atelier de survie</h2></div><span>Niveau ${state.base.structures.workshop}</span></div>
+      ${panelBanner(PANEL_ART.workshop)}
       <div class="inventory-grid">
         <div><span>✚ Kits terrain</span><b>${state.inventory.fieldKit}</b><button type="button" data-action="use-field-kit" ${state.inventory.fieldKit <= 0 ? "disabled" : ""}>UTILISER</button></div>
         <div><span>⚒ Kits réparation</span><b>${state.inventory.repairKit}</b><button type="button" data-action="repair-vehicle-kit" ${canUseRepairKit ? "" : "disabled"}>RÉPARER</button></div>
@@ -1093,7 +1115,7 @@ export class GameUI {
           const researchOk = !researchId || state.research.unlocked.includes(researchId);
           const cost = discountedCost(recipe.cost, engineerReduction * 0.5);
           const affordable = canAfford(state.resources, cost);
-          return `<article class="recipe-card ${workshopOk && researchOk ? "" : "locked"}"><span>${recipe.icon}</span><div><strong>${escapeHtml(recipe.label)}</strong><small>${escapeHtml(recipe.description)}</small><em>${!workshopOk ? `Atelier niveau ${recipe.minWorkshop} requis` : !researchOk ? `Recherche ${escapeHtml(RESEARCH_TECHS[researchId]?.label ?? researchId)}` : formatCost(cost)}</em></div><button type="button" data-recipe-id="${id}" ${!state.player.atBase || !workshopOk || !researchOk || !affordable ? "disabled" : ""}>FABRIQUER</button></article>`;
+          return `<article class="recipe-card ${workshopOk && researchOk ? "" : "locked"}"><span aria-hidden="true">${iconMarkup(ICON_ART.recipes[id], recipe.icon)}</span><div><strong>${escapeHtml(recipe.label)}</strong><small>${escapeHtml(recipe.description)}</small><em>${!workshopOk ? `Atelier niveau ${recipe.minWorkshop} requis` : !researchOk ? `Recherche ${escapeHtml(RESEARCH_TECHS[researchId]?.label ?? researchId)}` : formatCost(cost)}</em></div><button type="button" data-recipe-id="${id}" ${!state.player.atBase || !workshopOk || !researchOk || !affordable ? "disabled" : ""}>FABRIQUER</button></article>`;
         }).join("")}
       </div>
     `;
@@ -1102,13 +1124,14 @@ export class GameUI {
   renderResearchPanel(state) {
     this.panelContent.innerHTML = `
       <div class="panel-title"><div><small>CENTRE D’ANALYSE</small><h2>Arbre de recherche</h2></div><span>⌁ ${Math.floor(state.resources.intel)} renseignements</span></div>
+      ${panelBanner(PANEL_ART.research)}
       <p class="panel-description">Les renseignements viennent des missions, nids, sites sensibles et alphas. Chaque technologie applique un bonus permanent.</p>
       <div class="research-grid">
         ${Object.entries(RESEARCH_TECHS).map(([id, tech]) => {
           const unlocked = state.research.unlocked.includes(id);
           const missing = tech.prerequisites.filter((prerequisite) => !state.research.unlocked.includes(prerequisite));
           const affordable = state.resources.intel >= tech.cost;
-          return `<article class="research-card ${unlocked ? "unlocked" : missing.length ? "locked" : ""}"><span>${tech.icon}</span><div><strong>${escapeHtml(tech.label)}</strong><small>${escapeHtml(tech.description)}</small><em>${unlocked ? "RECHERCHE TERMINÉE" : missing.length ? `Prérequis : ${missing.map((item) => escapeHtml(RESEARCH_TECHS[item]?.label ?? item)).join(", ")}` : `Coût : ⌁ ${tech.cost}`}</em></div><button type="button" data-research-id="${id}" ${unlocked || missing.length || !affordable || !state.player.atBase ? "disabled" : ""}>${unlocked ? "ACQUIS" : "RECHERCHER"}</button></article>`;
+          return `<article class="research-card ${unlocked ? "unlocked" : missing.length ? "locked" : ""}"><span aria-hidden="true">${iconMarkup(ICON_ART.research[id], tech.icon)}</span><div><strong>${escapeHtml(tech.label)}</strong><small>${escapeHtml(tech.description)}</small><em>${unlocked ? "RECHERCHE TERMINÉE" : missing.length ? `Prérequis : ${missing.map((item) => escapeHtml(RESEARCH_TECHS[item]?.label ?? item)).join(", ")}` : `Coût : ⌁ ${tech.cost}`}</em></div><button type="button" data-research-id="${id}" ${unlocked || missing.length || !affordable || !state.player.atBase ? "disabled" : ""}>${unlocked ? "ACQUIS" : "RECHERCHER"}</button></article>`;
         }).join("")}
       </div>
     `;
@@ -1125,7 +1148,7 @@ export class GameUI {
           const definition = MISSION_TYPES[mission.type] ?? MISSION_TYPES.supply;
           const poi = state.pois.find((item) => item.id === mission.poiId);
           const remaining = Math.max(0, mission.expiresAtMinutes - state.totalMinutes);
-          return `<article class="mission-card"><span>${definition.icon}</span><div><strong>${escapeHtml(mission.title)}</strong><small>${escapeHtml(mission.description)}</small><em>Expire dans ${formatGameDuration(remaining)} · ${poi ? formatDistance(distanceMeters(state.player.pos, poi.pos)) : "zone perdue"}</em></div>${poi ? `<button type="button" data-poi-id="${poi.id}" data-command="travel">PARTIR</button>` : ""}</article>`;
+          return `<article class="mission-card"><span aria-hidden="true">${iconMarkup(ICON_ART.missions[mission.type], definition.icon)}</span><div><strong>${escapeHtml(mission.title)}</strong><small>${escapeHtml(mission.description)}</small><em>Expire dans ${formatGameDuration(remaining)} · ${poi ? formatDistance(distanceMeters(state.player.pos, poi.pos)) : "zone perdue"}</em></div>${poi ? `<button type="button" data-poi-id="${poi.id}" data-command="travel">PARTIR</button>` : ""}</article>`;
         }).join("") || `<div class="empty-state">Aucune transmission active. La radio écoute le secteur.</div>`}
       </div>
       <div class="panel-subtitle"><strong>HISTORIQUE RÉCENT</strong><span>${state.missionsCompleted} mission(s) réussie(s)</span></div>
@@ -1136,6 +1159,7 @@ export class GameUI {
   renderJournalPanel(state) {
     this.panelContent.innerHTML = `
       <div class="panel-title"><div><small>ARCHIVES RADIO</small><h2>Journal de zone</h2></div><span>Score ${Math.round(state.score)}</span></div>
+      ${panelBanner(LOADING_ART)}
       <div class="statistics-grid">
         <div><span>Éliminations</span><b>${state.kills}</b></div>
         <div><span>Alphas</span><b>${state.bossKills ?? 0}</b></div>

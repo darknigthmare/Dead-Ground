@@ -1,0 +1,153 @@
+"""Prompts of the Dead Ground 2.3 generated art pack (gpt-image-2).
+
+Every subject is original. Sprites, props, icons and effects are requested on a
+flat chroma magenta background that `build_art_pack.py` keys out.
+"""
+
+CHROMA = "Flat solid pure magenta #FF00FF background filling the whole frame, no magenta or pink on the subject, no text, no letters, no logo, no watermark."
+
+STYLE = (
+    "Semi-realistic painterly survival art, muted charcoal and olive palette with matte materials, "
+    "crisp readable silhouette, contemporary anonymous European suburb, no gore."
+)
+
+SPRITE = (
+    "Top-down game sprite viewed from directly above (orthographic, 90 degrees), whole subject centered "
+    "with generous empty margin, facing the top of the image, uniform soft ambient light, no cast shadow, "
+    "no ground, no scenery. " + STYLE + " " + CHROMA
+)
+
+ACTOR_POSE = (
+    "Neutral standing pose for animation rigging: head at top center, both arms slightly away from the torso "
+    "with hands clearly separated, both legs side by side and shoulder-width apart with feet visible below the body, "
+    "body perfectly symmetric along the vertical axis."
+)
+
+ACTORS = {
+    "player": "An original adult civilian survivor holding a short carbine with both hands, muzzle pointing to the top, "
+              "worn olive field jacket, charcoal hood, small backpack, lime-green armband on the left arm.",
+    "walker": "An original shambling infected civilian, torn dark burgundy sweater, grey skin, hunched shoulders, "
+              "arms reaching slightly forward.",
+    "runner": "An original lean fast infected young adult, ripped rust-orange running jacket, wiry limbs, "
+              "aggressive forward lean.",
+    "brute": "An original massive hulking infected labourer, huge shoulders and arms, torn brown work overalls, "
+             "very wide silhouette.",
+    "screamer": "An original tall gaunt infected with elongated limbs and a wide open mouth, tattered dark violet coat.",
+    "spitter": "An original infected with a swollen glowing olive-green throat sac, stained olive raincoat, hunched neck.",
+    "armored": "An original infected wearing improvised scavenged protection: dented riot-style plates made of road signs "
+               "and sports pads strapped over clothes, no insignia, heavy and broad.",
+    "alpha": "An original towering horde alpha infected, charcoal skin with crimson cracks and faint amber glowing eyes, "
+             "spiky bone growths on shoulders, imposing and much larger than a human.",
+}
+
+VEHICLE = (
+    "An original rugged unmarked civilian expedition van seen exactly from above, front pointing to the top, "
+    "amber-grey paint, reinforced bumper bars, roof rack with jerrycans and supply crates, no text or badges. "
+)
+
+PROPS = {
+    "poi-house": "A small abandoned suburban house seen from directly above: weathered terracotta roof, overgrown little garden, broken fence.",
+    "poi-market": "A small looted convenience store seen from directly above: flat roof with ventilation units, scattered carts and boxes at the entrance.",
+    "poi-pharmacy": "A small pharmacy building seen from directly above: flat grey roof, a plain green cross panel on the roof, boarded windows.",
+    "poi-police": "A small abandoned police post seen from directly above: flat roof with antenna, barricades and sandbags around it, no insignia.",
+    "poi-warehouse": "A long industrial warehouse seen from directly above: corrugated metal roof, loading bays, stacked pallets.",
+    "poi-fuel": "A small fuel station seen from directly above: canopy roof over two pump islands, abandoned car, oil stains.",
+    "poi-clinic": "A small medical clinic seen from directly above: white flat roof with a red cross panel, ambulance bay, triage tents.",
+    "poi-hardware": "A hardware store seen from directly above: flat roof, piles of lumber and pipes in the yard, wheelbarrows.",
+    "poi-school": "A small evacuated school seen from directly above: L-shaped building, empty courtyard with faded play markings, abandoned bags.",
+    "poi-bunker": "A civil defence shelter seen from directly above: concrete hatch and blast door entrance half buried in a grassy mound, vents.",
+    "base": "A fortified survivor base compound seen from directly above: circular wooden palisade with metal sheets, small watchtower, tents, "
+            "a garden plot, a radio mast with a small lime-green light, crates and a campfire in the middle.",
+    "outpost": "A small survivor outpost seen from directly above: sandbag ring, a tarp shelter, supply crates and a small lime-green signal lamp.",
+    "nest": "An infected nest seen from directly above: a dark crater of organic dark-crimson fungal growth and tangled roots spreading over rubble, faint red glow, no bodies, no gore.",
+    "beacon": "An evacuation radio beacon seen from directly above: tripod mast with dish antenna, battery crates, cables and a bright lime-green signal light.",
+    "trap": "An improvised defensive trap seen from directly above: a ring of sharpened stakes and barbed wire around a spring snare, scrap metal.",
+    "signal-crate": "A rugged military-style electronic signal module case seen from directly above, open, glowing amber circuitry, no markings.",
+}
+
+FX = {
+    "fx-muzzle": "A single bright muzzle flash burst seen from above, yellow-white core with orange star-shaped petals, game effect sprite.",
+    "fx-smoke": "A single soft round puff of grey smoke seen from above, wispy edges, game effect sprite.",
+    "fx-acid": "A single splash of glowing olive-green acid seen from above, irregular droplets, game effect sprite.",
+    "fx-spark": "A small burst of bright impact sparks and debris seen from above, warm orange, game effect sprite.",
+    "fx-stain": "A dark dried irregular ground stain seen from above, very dark brown-red, subtle, no gore, game decal.",
+    "fx-blast": "A single round explosion fireball seen from above, orange and yellow fire with dark smoke ring, game effect sprite.",
+}
+
+TEXTURES = {
+    "tex-ground": "Seamless tileable texture seen from directly above: dry overgrown urban wasteland ground, patchy olive grass, dirt, small stones and leaves. Even lighting, no objects, no shadows from objects, fills the whole frame edge to edge.",
+    "tex-asphalt": "Seamless tileable texture seen from directly above: cracked weathered dark grey asphalt with small weeds in cracks. Even lighting, no markings, fills the whole frame edge to edge.",
+    "tex-roof": "Seamless tileable texture seen from directly above: weathered dusty flat concrete rooftop with stains and gravel patches. Even lighting, fills the whole frame edge to edge.",
+    "tex-tiles": "Seamless tileable texture seen from directly above: old weathered terracotta roof tiles with moss. Even lighting, fills the whole frame edge to edge.",
+    "tex-rubble": "Seamless tileable texture seen from directly above: scattered concrete rubble, broken bricks and dust. Even lighting, fills the whole frame edge to edge.",
+}
+
+ICON = (
+    "Single game UI icon, one object only, centered, three-quarter view, slight dark outline, painterly semi-realistic, "
+    "muted palette with one clear accent colour, readable at 32 pixels, generous empty margin. " + CHROMA
+)
+
+ICONS = {
+    # resources
+    "res-food": "a dented tin can of food with a plain blank label",
+    "res-water": "a clear plastic water jerrycan with blue water",
+    "res-wood": "a small bundle of split wooden planks tied with rope",
+    "res-metal": "a pile of scrap metal plates, bolts and a steel bracket",
+    "res-ammo": "a small open box of brass rifle cartridges",
+    "res-medicine": "a white first-aid pouch with a plain red cross and pill bottle",
+    "res-fuel": "a red metal jerrycan of fuel",
+    "res-parts": "a cluster of gears, a spark plug and small mechanical parts",
+    "res-intel": "a folded paper map with pins and a small notebook",
+    # structures
+    "st-wall": "a section of palisade made of sharpened logs reinforced with metal sheets",
+    "st-watchtower": "a small wooden watchtower with a ladder",
+    "st-workshop": "a workbench with a vice, hammer and wrench",
+    "st-infirmary": "a field hospital stretcher bed with a red cross blanket",
+    "st-garden": "a raised vegetable garden bed with green sprouts and a water filter barrel",
+    "st-generator": "a portable diesel generator with cables and a glowing lime indicator",
+    "st-radio": "a long-range radio set with a tall antenna",
+    # research
+    "rs-ballistics": "a rifle scope next to brass cartridges",
+    "rs-triage": "a clipboard with a triage tag and stethoscope",
+    "rs-mechanics": "a wrench crossed over a car engine piston",
+    "rs-radioNetwork": "three small radio antennas linked by glowing lime signal arcs",
+    "rs-fortification": "stacked modular metal barricade panels with bolts",
+    "rs-virology": "a test tube rack with glowing green samples and a microscope",
+    "rs-logistics": "stacked supply crates on a pallet with a route map",
+    "rs-evacuationProtocol": "a signal flare and an evacuation checklist on a clipboard",
+    # crafting
+    "cr-ammoCrate": "a closed olive ammunition crate with latches",
+    "cr-fieldKit": "a compact olive field medical kit with bandages",
+    "cr-repairKit": "an open toolkit roll with wrenches and duct tape",
+    "cr-trap": "a spring-loaded snare trap with sharpened stakes",
+    "cr-antidote": "an auto-injector syringe filled with glowing lime antidote",
+    # weather
+    "wx-clear": "a pale sun behind a thin haze",
+    "wx-rain": "a dark rain cloud with falling rain drops",
+    "wx-fog": "layers of grey drifting fog",
+    "wx-storm": "a black storm cloud with a bright lightning bolt",
+    "wx-heat": "a scorching orange sun with heat shimmer",
+    # missions
+    "ms-rescue": "a handheld radio with a red distress light",
+    "ms-supply": "a supply cache of crates under a tarp",
+    "ms-nest": "a dark crimson organic fungal infection growth",
+    "ms-intel": "a stack of archived folders and a USB drive",
+    "ms-vehicle": "the front of an abandoned amber-grey van",
+}
+
+ILLUSTRATION = (
+    "Cinematic semi-realistic illustration, contemporary survival in an anonymous European or Mediterranean suburb, "
+    "matte materials, charcoal and olive palette with discreet lime-green #c9f46b signal light accents, realistic "
+    "proportions, wide composition readable after cropping, no readable text, no logo, no official uniform, no gore, "
+    "no identifiable monument, no watermark."
+)
+
+ILLUSTRATIONS = {
+    "panel-research": ("1536x1024", "A makeshift research lab in a school classroom: whiteboard sketches without text, microscopes, sample fridges, a survivor in a lab coat working at night under green lamp light."),
+    "panel-workshop": ("1536x1024", "A survivor workshop inside a garage: workbench with tools, scrap metal, a half-built trap, sparks from a grinder, hanging lamps."),
+    "panel-community": ("1536x1024", "A survivor community gathered around a campfire inside a fortified courtyard at dusk: diverse adults sharing food, tents, a guard on the palisade."),
+    "panel-base": ("1536x1024", "A fortified civilian base seen in high oblique view in daytime: wooden and metal palisade, watchtower, garden plots, generator, radio mast with a green light."),
+    "panel-outposts": ("1536x1024", "A small outpost on the roof of a supermarket at sunrise: sandbags, a tarp, binoculars, a survivor watching an empty street below."),
+    "panel-threat": ("1536x1024", "A dark infected nest spreading through an abandoned underground car park: crimson fungal growths, emergency red lights, distant shambling silhouettes, no gore."),
+    "loading-briefing": ("1536x1024", "Night briefing around a paper map lit by a lime-green lamp: hands placing pins, radio set, coffee cups, tense atmosphere."),
+}

@@ -20,6 +20,7 @@ import {
   resetGoogleMapsLoader
 } from "./maps/google-map.js";
 import { FallbackMapAdapter } from "./maps/fallback-map.js";
+import { preloadMapArt } from "./art.js";
 import {
   preloadSpriteAtlases,
   spriteAtlasStatus
@@ -104,6 +105,7 @@ await initialize();
 async function initialize() {
   ui.setLoading(true);
   ui.renderSetup({ selectedStart, hasSave: hasSave(), settings });
+  preloadMapArt();
   await Promise.all([
     initializeMap(),
     preloadSpriteAtlases()

@@ -1,5 +1,20 @@
 # Changelog
 
+## Non publié — Pack graphique gpt-image-2
+
+### Ajouté
+
+- 82 visuels originaux générés avec gpt-image-2 : maîtres d’acteurs, fourgon, 16 décors cartographiques, 6 effets, 5 textures raccordables, 39 icônes et 7 bandeaux de panneaux ;
+- pipeline réexécutable `generate_art_pack.py` / `build_art_pack.py` avec prompts versionnés ;
+- module `src/art.js` (registre, cache d’images, balises d’icônes décoratives) et cache PWA de tout le pack.
+
+### Modifié
+
+- animations fluides : rig procédural sur un maître unique, 8 à 14 frames par cycle, rotation continue et cap lissé à la place des huit directions ;
+- lieux, base, pièges, balise, nids et avant-postes dessinés avec leurs décors ; tirs, crachats, impacts, explosions et cadavres avec des effets peints ;
+- terrain de secours texturé (sol, routes, toits, gravats) ancré au monde ;
+- icônes peintes dans les ressources, la météo, les lieux, les infrastructures, recettes, recherches et missions ; bandeau illustré dans chaque panneau.
+
 ## 2.2.0 — 2026-07-30 — Tactical Animation Atlases
 
 ### Ajouté
