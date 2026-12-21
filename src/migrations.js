@@ -19,7 +19,8 @@ import {
   createMission,
   createSurvivor,
   decorateWorldFeatures,
-  withPoiFeatureDefaults
+  withPoiFeatureDefaults,
+  worldSourceForPois
 } from "./world.js";
 
 const MAX_ROSTER_ENTRIES = 50;
@@ -182,7 +183,7 @@ export function migrateState(rawState) {
   state.mapFollowsPlayer = state.mapFollowsPlayer !== false;
   state.autoFire = state.autoFire !== false;
   state.movementMode = state.movementMode === "sprint" ? "sprint" : "walk";
-  state.worldSource = state.worldSource === "hybrid-google-places" ? state.worldSource : "procedural";
+  state.worldSource = WORLD_SOURCES.includes(state.worldSource) ? state.worldSource : "procedural";
   state.realPlaceCount = Math.max(0, integerOr(state.realPlaceCount, state.pois.filter((poi) => poi?.realPlace).length));
 
   state.resources = normalizeResources(state.resources);
@@ -316,7 +317,7 @@ export function migrateState(rawState) {
     state.vehicle.parkedAt = "wreck";
   }
   state.realPlaceCount = state.pois.filter((poi) => poi.realPlace).length;
-  state.worldSource = state.realPlaceCount > 0 ? "hybrid-google-places" : "procedural";
+  state.worldSource = worldSourceForPois(state.pois);
 
   state.missions = normalizeMissions(
     state,
@@ -855,9 +856,7 @@ export function sanitizeGoogleContentForStorage(payload, now = Date.now()) {
   relocateDependentPositions(payload, expiredRelocations);
   redactPayloadGoogleDescriptions(payload, googleDescriptions);
   payload.realPlaceCount = payload.pois.filter((poi) => poi.realPlace).length;
-  payload.worldSource = payload.realPlaceCount > 0
-    ? "hybrid-google-places"
-    : "procedural";
+  payload.worldSource = worldSourceForPois(payload.pois);
   return payload;
 }
 
@@ -873,6 +872,7 @@ function normalizePois(rawPois, basePosition, sourceCreatedAt, now = Date.now())
     if (originalId && !idMap.has(originalId)) idMap.set(originalId, id);
 
     const googleBacked = isGoogleBackedPoi(raw);
+    const osmBacked = raw.source === "openstreetmap";
     const placeId = googleBacked
       ? boundedString(raw.placeId ?? raw.externalId ?? originalId, 256, id)
       : "";
@@ -918,8 +918,11 @@ function normalizePois(rawPois, basePosition, sourceCreatedAt, now = Date.now())
           ? "google-places"
           : raw.source === "procedural-recovery"
             ? "procedural-recovery"
-            : "procedural",
-      realPlace: googleBacked && !googleExpired,
+            : osmBacked
+              ? "openstreetmap"
+              : "procedural",
+      realPlace: (googleBacked && !googleExpired) || osmBacked,
+      osmId: osmBacked ? boundedString(raw.osmId, 40, "") || null : null,
       placeId: googleExpired ? null : placeId || null,
       googleFetchedAt: googleExpired ? null : fetchedAt,
       googleExpiresAt: googleExpired ? null : expiresAt,
@@ -1213,8 +1216,10 @@ function boundedString(value, maxLength, fallback = "") {
   return normalized || fallback;
 }
 
+const WORLD_SOURCES = Object.freeze(["procedural", "hybrid-google-places", "hybrid-openstreetmap"]);
+
 function isGoogleBackedPoi(poi) {
-  if (poi?.source === "procedural-recovery") return false;
+  if (poi?.source === "procedural-recovery" || poi?.source === "openstreetmap") return false;
   return Boolean(
     poi?.realPlace ||
     poi?.source === "google-places" ||

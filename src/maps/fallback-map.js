@@ -92,8 +92,12 @@ export class FallbackMapAdapter {
     return { ...this.center };
   }
 
-  async geocode() {
-    throw new Error("La recherche d’adresse nécessite Google Maps.");
+  /**
+   * @param {string} _query
+   * @returns {Promise<{ position: { lat: number, lng: number }, label: string } | null>}
+   */
+  async geocode(_query) {
+    throw new Error("La recherche d’adresse nécessite Google Maps ou OpenStreetMap.");
   }
 
   async searchNearbyPois() {

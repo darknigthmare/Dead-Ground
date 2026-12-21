@@ -7,7 +7,10 @@
 - 82 visuels originaux générés avec gpt-image-2 : maîtres d’acteurs, fourgon, 16 décors cartographiques, 6 effets, 5 textures raccordables, 39 icônes et 7 bandeaux de panneaux ;
 - pipeline réexécutable `generate_art_pack.py` / `build_art_pack.py` avec prompts versionnés ;
 - module `src/art.js` (registre, cache d’images, balises d’icônes décoratives) et cache PWA de tout le pack ;
-- lot 2 : 7 icônes d’actions, 6 icônes de rôles, 6 nouveaux portraits (12 au total), 3 illustrations de difficulté, 4 illustrations du tutoriel et une texture de brouillard animée.
+- lot 2 : 7 icônes d’actions, 6 icônes de rôles, 6 nouveaux portraits (12 au total), 3 illustrations de difficulté, 4 illustrations du tutoriel et une texture de brouillard animée ;
+- lot 3 : bestiaire illustré des sept souches dans le journal, six icônes vitales (vie, endurance, infection, bruit, menace, infectés) dans la carte du survivant ;
+- fournisseur **OpenStreetMap** sans clé, activé par défaut : tuiles OSM sous la couche tactique, géocodage Nominatim, lieux réels Overpass (avec miroirs), attribution ODbL visible, option dans les paramètres et section dans la politique de confidentialité ;
+- `worldSource` `hybrid-openstreetmap` et conservation des lieux `source: "openstreetmap"` à la migration.
 
 ### Modifié
 

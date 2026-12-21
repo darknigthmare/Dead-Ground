@@ -198,3 +198,30 @@ ILLUSTRATIONS_2 = {
 }
 
 FOG = "Seamless tileable texture: soft drifting wisps of white fog and mist on a pure black background, no objects, even density, fills the frame edge to edge."
+
+# ---------------------------------------------------------------- lot 3
+
+BESTIARY = (
+    "Square bestiary card illustration of an original infected creature, three-quarter view, full upper body, "
+    "dim emergency lighting, dark charcoal background with faint red haze. Semi-realistic painterly horror-survival art, "
+    "unsettling but no gore, no blood spray, no text, no logo."
+)
+
+BESTIARY_2 = {
+    "bestiary-walker": "a shambling infected civilian in a torn burgundy sweater, grey skin, slack jaw",
+    "bestiary-runner": "a lean fast infected in a ripped rust-orange running jacket, crouched to sprint",
+    "bestiary-brute": "a massive hulking infected labourer in torn brown overalls with enormous arms",
+    "bestiary-screamer": "a tall gaunt infected in a tattered violet coat, mouth stretched open in a scream",
+    "bestiary-spitter": "an infected in a stained olive raincoat with a swollen glowing green throat sac",
+    "bestiary-armored": "an infected wearing scavenged plates made of road signs and sports pads, dented helmet",
+    "bestiary-alpha": "a towering horde alpha with charcoal skin, crimson cracks, amber eyes and bone spikes on the shoulders",
+}
+
+ICONS_3 = {
+    "vit-health": "a red heart with a small heartbeat line",
+    "vit-stamina": "a lightning-shaped lung with blue energy",
+    "vit-infection": "a crimson virus particle with spikes",
+    "vit-noise": "a loudspeaker emitting orange sound waves",
+    "vit-threat": "a red warning triangle over a claw mark",
+    "vit-infected": "a pale infected skull silhouette with red eyes, no gore",
+}

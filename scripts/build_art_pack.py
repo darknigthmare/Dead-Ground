@@ -488,6 +488,13 @@ def main() -> None:
                   ASSETS / "textures" / "tex-fog.webp", 78)
         print("batch2 ok")
 
+    if wanted("batch3"):
+        for name in P.BESTIARY_2:
+            save_webp(Image.open(raw / f"{name}.png").convert("RGB").resize((320, 320), Image.LANCZOS), ASSETS / "visuals" / f"{name}.webp", 80)
+        for name in P.ICONS_3:
+            save_webp(fit(clean_hidden_rgb(key_magenta(Image.open(raw / f"{name}.png"))), 96, 0.92), ASSETS / "icons" / f"{name}.webp", 88)
+        print("batch3 ok")
+
 
 if __name__ == "__main__":
     main()

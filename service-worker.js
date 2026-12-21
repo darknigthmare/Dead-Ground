@@ -76,6 +76,19 @@ const APP_SHELL = [
   "./src/assets/visuals/tutorial-2.webp",
   "./src/assets/visuals/tutorial-3.webp",
   "./src/assets/visuals/tutorial-4.webp",
+  "./src/assets/icons/vit-health.webp",
+  "./src/assets/icons/vit-stamina.webp",
+  "./src/assets/icons/vit-infection.webp",
+  "./src/assets/icons/vit-noise.webp",
+  "./src/assets/icons/vit-threat.webp",
+  "./src/assets/icons/vit-infected.webp",
+  "./src/assets/visuals/bestiary-walker.webp",
+  "./src/assets/visuals/bestiary-runner.webp",
+  "./src/assets/visuals/bestiary-brute.webp",
+  "./src/assets/visuals/bestiary-screamer.webp",
+  "./src/assets/visuals/bestiary-spitter.webp",
+  "./src/assets/visuals/bestiary-armored.webp",
+  "./src/assets/visuals/bestiary-alpha.webp",
   "./src/assets/props/poi-house.webp",
   "./src/assets/props/poi-market.webp",
   "./src/assets/props/poi-pharmacy.webp",
@@ -150,7 +163,9 @@ const APP_SHELL = [
   "./src/assets/visuals/panel-threat.webp",
   "./src/assets/visuals/loading-briefing.webp",
   "./src/maps/google-map.js",
-  "./src/maps/fallback-map.js"
+  "./src/maps/fallback-map.js",
+  "./src/maps/osm-map.js",
+  "./src/osm.js"
 ];
 
 self.addEventListener("install", (event) => {

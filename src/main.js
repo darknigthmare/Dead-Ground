@@ -20,6 +20,8 @@ import {
   resetGoogleMapsLoader
 } from "./maps/google-map.js";
 import { FallbackMapAdapter } from "./maps/fallback-map.js";
+import { OsmMapAdapter } from "./maps/osm-map.js";
+import { normalizeOsmPlaces } from "./osm.js";
 import { preloadMapArt } from "./art.js";
 
 // Zoom d’ouverture d’une partie : assez près pour lire les sprites animés.
@@ -143,6 +145,8 @@ async function initializeMap({ preserveView = false } = {}) {
       mapAdapter = new FallbackMapAdapter(options);
       ui.showToast("warning", "Satellite indisponible", error.message || "Vérifiez la clé et ses restrictions.");
     }
+  } else if (settings.openStreetMap !== false) {
+    mapAdapter = new OsmMapAdapter(options);
   } else {
     mapAdapter = new FallbackMapAdapter(options);
   }
@@ -180,18 +184,21 @@ function handleMapClick(position) {
 
 async function startNewGame(difficultyId, forcedStart = selectedStart) {
   let realPois = [];
-  const canSearchRealPlaces = Boolean(settings.googleMapsApiKey && mapAdapter?.searchNearbyPois);
+  const osmProvider = mapAdapter?.provider === "osm";
+  const canSearchRealPlaces = Boolean((settings.googleMapsApiKey || osmProvider) && mapAdapter?.searchNearbyPois);
 
   if (canSearchRealPlaces) {
     ui.setLoading(true, "Analyse des bâtiments et commerces réels autour de la base…");
     try {
       const rawPlaces = await mapAdapter.searchNearbyPois(forcedStart, { radius: 1500, maxResultCount: 20 });
-      realPois = normalizeGooglePlaces(rawPlaces, forcedStart, { maxCount: 22 });
+      realPois = osmProvider
+        ? normalizeOsmPlaces(rawPlaces, forcedStart, { maxCount: 22 })
+        : normalizeGooglePlaces(rawPlaces, forcedStart, { maxCount: 22 });
       if (realPois.length > 0) {
         ui.showToast(
           "success",
           "Zone réelle analysée",
-          `${realPois.length} lieux Google transformés en objectifs d’exploration.`
+          `${realPois.length} lieux ${osmProvider ? "OpenStreetMap" : "Google"} transformés en objectifs d’exploration.`
         );
       } else {
         ui.showToast("info", "Aucun lieu exploitable", "Le monde sera complété par la génération procédurale.");
@@ -332,6 +339,7 @@ async function locatePlayer() {
 
 async function applySettings(nextSettings) {
   const keyChanged = nextSettings.googleMapsApiKey !== settings.googleMapsApiKey;
+  const providerChanged = (nextSettings.openStreetMap !== false) !== (settings.openStreetMap !== false);
   settings = { ...settings, ...nextSettings };
   saveSettings(settings);
   sound.setEnabled(settings.soundEnabled);
@@ -340,9 +348,11 @@ async function applySettings(nextSettings) {
   ui.renderSetup({ selectedStart, hasSave: hasSave(), settings });
   if (currentState) ui.renderGame(currentState, settings);
 
-  if (keyChanged) {
-    const loaderReset = resetGoogleMapsLoader({ reloadIfLoaded: true });
-    if (loaderReset.reloading) return;
+  if (keyChanged || providerChanged) {
+    if (keyChanged) {
+      const loaderReset = resetGoogleMapsLoader({ reloadIfLoaded: true });
+      if (loaderReset.reloading) return;
+    }
     ui.setLoading(true, "Reconfiguration du moteur cartographique…");
     try {
       await initializeMap({ preserveView: true });
@@ -350,7 +360,7 @@ async function applySettings(nextSettings) {
       ui.setLoading(false);
     }
   }
-  ui.showToast("success", "Paramètres enregistrés", keyChanged ? "Le fournisseur cartographique a été rechargé." : "Configuration appliquée.");
+  ui.showToast("success", "Paramètres enregistrés", keyChanged || providerChanged ? "Le fournisseur cartographique a été rechargé." : "Configuration appliquée.");
 }
 
 function toggleSound() {

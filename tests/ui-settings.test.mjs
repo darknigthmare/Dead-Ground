@@ -21,7 +21,8 @@ function createSettingsHarness(state) {
       setAttribute: (name, value) => attributes.set(name, value)
     },
     "#sound-setting": { checked: false },
-    "#motion-setting": { checked: false }
+    "#motion-setting": { checked: false },
+    "#osm-setting": { checked: true }
   };
   const ui = Object.create(GameUI.prototype);
   Object.assign(ui, {

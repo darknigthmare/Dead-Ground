@@ -35,8 +35,13 @@ export const ICON_ART = Object.freeze({
   weather: names("wx-", "icons", ["clear", "rain", "fog", "storm", "heat"]),
   missions: names("ms-", "icons", ["rescue", "supply", "nest", "intel", "vehicle"]),
   actions: names("act-", "icons", ["fire", "melee", "heal", "antidote", "sprint", "auto", "return"]),
-  roles: names("role-", "icons", ["idle", "guard", "medic", "engineer", "scout", "farmer"])
+  roles: names("role-", "icons", ["idle", "guard", "medic", "engineer", "scout", "farmer"]),
+  vitals: names("vit-", "icons", ["health", "stamina", "infection", "noise", "threat", "infected"])
 });
+
+export const BESTIARY_ART = names("bestiary-", "visuals", [
+  "walker", "runner", "brute", "screamer", "spitter", "armored", "alpha"
+]);
 
 export const PANEL_ART = names("panel-", "visuals", [
   "research", "workshop", "community", "base", "outposts", "threat"
@@ -57,7 +62,8 @@ export const ART_ASSET_PATHS = Object.freeze([
   ...Object.values(PANEL_ART),
   LOADING_ART,
   ...Object.values(DIFFICULTY_ART),
-  ...TUTORIAL_ART
+  ...TUTORIAL_ART,
+  ...Object.values(BESTIARY_ART)
 ]);
 
 /**

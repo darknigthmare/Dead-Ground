@@ -6,6 +6,7 @@ import path from "node:path";
 
 import {
   ART_ASSET_PATHS,
+  BESTIARY_ART,
   DIFFICULTY_ART,
   TUTORIAL_ART,
   ICON_ART,
@@ -22,7 +23,8 @@ import {
   STRUCTURES,
   SURVIVOR_ROLES,
   TUTORIAL_STEPS,
-  WEATHER_TYPES
+  WEATHER_TYPES,
+  ZOMBIE_TYPES
 } from "../src/constants.js";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -38,6 +40,8 @@ test("chaque système de jeu possède son illustration ou son icône", () => {
   assert.deepEqual(Object.keys(ICON_ART.roles).sort(), Object.keys(SURVIVOR_ROLES).sort());
   assert.deepEqual(Object.keys(DIFFICULTY_ART).sort(), Object.values(DIFFICULTIES).map((item) => item.id).sort());
   assert.equal(TUTORIAL_ART.length, TUTORIAL_STEPS.length);
+  assert.deepEqual(Object.keys(BESTIARY_ART).sort(), Object.keys(ZOMBIE_TYPES).sort());
+  assert.deepEqual(Object.keys(ICON_ART.vitals), ["health", "stamina", "infection", "noise", "threat", "infected"]);
 });
 
 test("les fichiers du pack existent, sont des WebP légers et sont tous mis en cache hors ligne", async () => {

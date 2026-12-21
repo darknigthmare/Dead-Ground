@@ -2,9 +2,10 @@
 
 **Dead Ground** est un jeu de survie zombie géolocalisé, jouable dans un navigateur. Le joueur choisit un point réel, l’utilise comme base, explore les environs, organise une communauté et prépare une évacuation au milieu d’un territoire contaminé.
 
-Le jeu possède deux fournisseurs cartographiques interchangeables :
+Le jeu possède trois fournisseurs cartographiques interchangeables :
 
 - **Google Maps en vue satellite**, avec recherche d’adresse et établissements réels lorsque la clé est configurée ;
+- **OpenStreetMap sans clé** (activé par défaut) : tuiles OSM étalonnées sur le terrain, adresses via Nominatim et lieux réels via Overpass ;
 - **un terrain procédural de secours**, utilisable immédiatement sans clé, sans réseau Google et hors ligne après installation de la PWA.
 
 Les positions du joueur, de la base, des lieux, des avant-postes et des infectés restent exprimées en latitude/longitude. Le moteur de jeu ne dépend donc pas directement du fournisseur de carte.
@@ -88,6 +89,17 @@ Lorsqu’une nouvelle partie est lancée avec les API Google configurées, le je
 La sauvegarde ne conserve ni nom, ni adresse, ni type descriptif, ni lien Google. Elle peut garder l’identifiant du lieu et ses coordonnées pendant **30 jours au maximum**. À expiration, les coordonnées Google sont remplacées par une position procédurale avant la sauvegarde suivante.
 
 Les résultats trop proches de la base, hors zone, en doublon ou presque superposés sont écartés. Le compteur affiché correspond uniquement aux lieux réellement acceptés. Si l’API ne renvoie pas assez de résultats, les emplacements restants sont générés procéduralement ; une panne ou un quota dépassé ne bloque pas la partie.
+
+## Monde réel avec OpenStreetMap
+
+Sans clé Google, le jeu utilise OpenStreetMap si l’option **Carte OpenStreetMap** des paramètres est cochée (valeur par défaut) :
+
+- les tuiles `tile.openstreetmap.org` visibles sont dessinées sous la couche tactique, teintées et assombries ; elles ne sont ni préchargées ni mises en cache hors du navigateur ;
+- la recherche d’adresse passe par Nominatim, seulement à la demande ;
+- au lancement d’une partie, une seule requête Overpass (avec miroirs de secours) cherche magasins, pharmacies, cliniques, police, stations, écoles, quincailleries et sites militaires dans 1 500 m ; jusqu’à vingt deviennent des lieux de jeu (`source: "openstreetmap"`) ;
+- l’attribution « © contributeurs OpenStreetMap » (ODbL) reste visible en bas à droite.
+
+Si Overpass ne répond pas, les lieux restants sont générés procéduralement. Décocher l’option revient au terrain procédural hors ligne.
 
 ## Installation locale
 
@@ -217,6 +229,8 @@ src/real-places.js          conversion Google Places vers les POI
 src/renderer.js             couche tactique canvas
 src/maps/google-map.js      satellite, géocodage, Nearby Search, projection
 src/maps/fallback-map.js    terrain procédural de secours
+src/maps/osm-map.js         tuiles OpenStreetMap sur le terrain de secours
+src/osm.js                  tuiles, Nominatim, Overpass, normalisation des lieux OSM
 src/ui.js                   HUD, panneaux et fenêtres modales
 src/visuals.js              registre et attribution stable des visuels originaux
 src/assets/visuals/         pack WebP OpenAI inclus dans le shell hors ligne

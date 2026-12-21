@@ -23,7 +23,7 @@ import {
   isNight
 } from "./geo.js";
 import { portraitForSurvivor, VISUAL_ASSETS } from "./visuals.js";
-import { DIFFICULTY_ART, ICON_ART, iconMarkup, LOADING_ART, PANEL_ART, PROP_ART, TUTORIAL_ART } from "./art.js";
+import { BESTIARY_ART, DIFFICULTY_ART, ICON_ART, iconMarkup, LOADING_ART, PANEL_ART, PROP_ART, TUTORIAL_ART } from "./art.js";
 
 function panelBanner(src) {
   return `<div class="mission-visual-banner" aria-hidden="true"><img src="${src}" alt="" width="960" height="640" loading="lazy" decoding="async" /></div>`;
@@ -158,14 +158,14 @@ export class GameUI {
             <div><span>SURVIVANT</span><strong id="player-status-label">OPÉRATIONNEL</strong></div>
             <span id="distance-home" class="distance-chip">BASE</span>
           </div>
-          <div class="vital-row"><span>VIE</span><div class="meter"><i id="health-meter"></i></div><b id="health-value">100</b></div>
-          <div class="vital-row"><span>END</span><div class="meter stamina"><i id="stamina-meter"></i></div><b id="stamina-value">100</b></div>
-          <div class="vital-row infection-row"><span>INF</span><div class="meter infection"><i id="infection-meter"></i></div><b id="infection-value">0</b></div>
+          <div class="vital-row"><span>${iconMarkup(ICON_ART.vitals.health, "")}VIE</span><div class="meter"><i id="health-meter"></i></div><b id="health-value">100</b></div>
+          <div class="vital-row"><span>${iconMarkup(ICON_ART.vitals.stamina, "")}END</span><div class="meter stamina"><i id="stamina-meter"></i></div><b id="stamina-value">100</b></div>
+          <div class="vital-row infection-row"><span>${iconMarkup(ICON_ART.vitals.infection, "")}INF</span><div class="meter infection"><i id="infection-meter"></i></div><b id="infection-value">0</b></div>
           <div id="condition-chips" class="condition-chips"></div>
           <div class="signal-grid">
-            <div><span>BRUIT</span><b id="noise-value">0</b></div>
-            <div><span>MENACE</span><b id="threat-value">0</b></div>
-            <div><span>INFECTÉS</span><b id="zombie-value">0</b></div>
+            <div>${iconMarkup(ICON_ART.vitals.noise, "")}<span>BRUIT</span><b id="noise-value">0</b></div>
+            <div>${iconMarkup(ICON_ART.vitals.threat, "")}<span>MENACE</span><b id="threat-value">0</b></div>
+            <div>${iconMarkup(ICON_ART.vitals.infected, "")}<span>INFECTÉS</span><b id="zombie-value">0</b></div>
           </div>
         </section>
 
@@ -224,7 +224,8 @@ export class GameUI {
             <p class="field-help">La clé reste dans ce navigateur. Elle doit autoriser Maps JavaScript API, Places API (New) et, pour la recherche d’adresse, Geocoding API. Restreignez-la à vos domaines.</p>
             <label class="toggle-row"><input id="sound-setting" type="checkbox" /><span>Effets sonores procéduraux</span></label>
             <label class="toggle-row"><input id="motion-setting" type="checkbox" /><span>Réduire les animations</span></label>
-            <div class="provider-note strong">Sans clé valide, le jeu utilise automatiquement son terrain procédural de secours.</div>
+            <label class="toggle-row"><input id="osm-setting" type="checkbox" /><span>Carte OpenStreetMap sans clé (tuiles, adresses Nominatim, lieux Overpass)</span></label>
+            <div class="provider-note strong">Sans clé Google, le jeu utilise OpenStreetMap ; hors ligne ou si l’option est coupée, il bascule sur son terrain procédural de secours.</div>
             <nav class="legal-links" aria-label="Informations légales et Google Maps">
               <a href="./privacy.html">Confidentialité</a>
               <a href="./terms.html">Conditions d’utilisation</a>
@@ -567,6 +568,8 @@ export class GameUI {
     const note = this.root.querySelector("#map-provider-note");
     if (status.provider === "google") {
       note.innerHTML = `<strong>IMAGERIE SATELLITE ACTIVE</strong><span>Les éléments du jeu sont synchronisés à la carte réelle.</span>`;
+    } else if (status.provider === "osm") {
+      note.innerHTML = `<strong>OPENSTREETMAP ACTIF</strong><span>Rues réelles, recherche d’adresse et lieux réels sans clé. Le terrain de secours prend le relais hors ligne.</span>`;
     } else {
       note.innerHTML = `<strong>MODE DE SECOURS ACTIF</strong><span>Ajoutez une clé Google Maps pour afficher les photos satellite.</span>`;
     }
@@ -580,6 +583,7 @@ export class GameUI {
     this.root.querySelector("#google-key-input").value = settings.googleMapsApiKey ?? "";
     this.root.querySelector("#sound-setting").checked = settings.soundEnabled !== false;
     this.root.querySelector("#motion-setting").checked = settings.reducedMotion === true;
+    this.root.querySelector("#osm-setting").checked = settings.openStreetMap !== false;
     this.shell.classList.toggle("reduce-motion", settings.reducedMotion === true);
   }
 
@@ -1175,6 +1179,15 @@ export class GameUI {
         <div><span>Missions</span><b>${state.missionsCompleted ?? 0}</b></div>
         <div><span>Météos</span><b>${state.weather.changes}</b></div>
       </div>
+      <div class="panel-subtitle"><strong>BESTIAIRE</strong><span>${Object.keys(ZOMBIE_TYPES).length} souches</span></div>
+      <div class="bestiary-grid">
+        ${Object.entries(ZOMBIE_TYPES).map(([id, type]) => `
+          <article class="bestiary-card">
+            ${BESTIARY_ART[id] ? `<img src="${BESTIARY_ART[id]}" alt="" width="320" height="320" loading="lazy" decoding="async" />` : ""}
+            <div><strong>${type.label}</strong><small>PV ${type.health} · Dégâts ${type.damage} · Vitesse ${type.speed}</small></div>
+          </article>
+        `).join("")}
+      </div>
       <div class="journal-list">
         ${state.logs.map((entry) => `
           <article><time>J${gameDay(entry.totalMinutes)} · ${formatClock(entry.totalMinutes)}</time><span class="log-dot ${entry.category}"></span><p>${escapeHtml(entry.text)}</p></article>
@@ -1206,6 +1219,7 @@ export class GameUI {
     keyToggle.setAttribute("aria-pressed", "false");
     this.root.querySelector("#sound-setting").checked = settings.soundEnabled !== false;
     this.root.querySelector("#motion-setting").checked = settings.reducedMotion === true;
+    this.root.querySelector("#osm-setting").checked = settings.openStreetMap !== false;
     modal.hidden = false;
     keyInput.focus({ preventScroll: true });
   }
@@ -1236,7 +1250,8 @@ export class GameUI {
       ...(this.settings ?? {}),
       googleMapsApiKey: this.root.querySelector("#google-key-input").value.trim(),
       soundEnabled: this.root.querySelector("#sound-setting").checked,
-      reducedMotion: this.root.querySelector("#motion-setting").checked
+      reducedMotion: this.root.querySelector("#motion-setting").checked,
+      openStreetMap: this.root.querySelector("#osm-setting").checked
     };
     await this.callbacks.saveSettings?.(nextSettings);
     this.closeSettings();

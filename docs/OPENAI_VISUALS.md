@@ -82,6 +82,8 @@ Le 21 décembre 2026, tout le pack runtime a été régénéré ou complété av
 | `src/assets/icons/act-*`, `role-*` | barre d'actions et rôles des survivants (lot 2) |
 | `src/assets/visuals/survivor-07…12`, `difficulty-*`, `tutorial-*` | portraits supplémentaires, cartes de difficulté, étapes du tutoriel (lot 2) |
 | `src/assets/textures/tex-fog.webp` | nappe de brouillard alpha, deux couches en dérive (lot 2) |
+| `src/assets/visuals/bestiary-*` | bestiaire des sept souches dans le journal (lot 3) |
+| `src/assets/icons/vit-*` | icônes vitales de la carte du survivant (lot 3) |
 | `src/assets/visuals/panel-*.webp`, `loading-briefing.webp` | bandeaux des panneaux base, expéditions/menace, communauté, atelier, recherche et journal |
 
 ### Animation fluide
