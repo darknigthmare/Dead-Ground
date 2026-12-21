@@ -204,7 +204,7 @@ async function startNewGame(difficultyId, forcedStart = selectedStart) {
         ui.showToast("info", "Aucun lieu exploitable", "Le monde sera complété par la génération procédurale.");
       }
     } catch (error) {
-      console.warn("Recherche Google Places indisponible, utilisation du monde hybride de secours.", error);
+      console.warn(`Recherche ${osmProvider ? "Overpass" : "Google Places"} indisponible, utilisation du monde hybride de secours.`, error);
       ui.showToast(
         "warning",
         "Lieux réels indisponibles",

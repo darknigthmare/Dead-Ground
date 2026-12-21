@@ -36,8 +36,11 @@ export const ICON_ART = Object.freeze({
   missions: names("ms-", "icons", ["rescue", "supply", "nest", "intel", "vehicle"]),
   actions: names("act-", "icons", ["fire", "melee", "heal", "antidote", "sprint", "auto", "return"]),
   roles: names("role-", "icons", ["idle", "guard", "medic", "engineer", "scout", "farmer"]),
-  vitals: names("vit-", "icons", ["health", "stamina", "infection", "noise", "threat", "infected"])
+  vitals: names("vit-", "icons", ["health", "stamina", "infection", "noise", "threat", "infected"]),
+  conditions: names("cond-", "icons", ["bleeding", "sprain", "fracture", "vehicle"])
 });
+
+export const DECOR_ART = names("decor-", "props", ["car-wreck", "burnt-car", "barricade", "debris", "tent", "dead-tree"]);
 
 export const BESTIARY_ART = names("bestiary-", "visuals", [
   "walker", "runner", "brute", "screamer", "spitter", "armored", "alpha"
@@ -63,7 +66,8 @@ export const ART_ASSET_PATHS = Object.freeze([
   LOADING_ART,
   ...Object.values(DIFFICULTY_ART),
   ...TUTORIAL_ART,
-  ...Object.values(BESTIARY_ART)
+  ...Object.values(BESTIARY_ART),
+  ...Object.values(DECOR_ART)
 ]);
 
 /**
@@ -98,7 +102,7 @@ export function artImage(src) {
 }
 
 export function preloadMapArt() {
-  for (const src of [...Object.values(PROP_ART), ...Object.values(MAP_ART), ...Object.values(FX_ART), ...Object.values(TEXTURE_ART)]) {
+  for (const src of [...Object.values(PROP_ART), ...Object.values(MAP_ART), ...Object.values(FX_ART), ...Object.values(TEXTURE_ART), ...Object.values(DECOR_ART)]) {
     artImage(src);
   }
 }

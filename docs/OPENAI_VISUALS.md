@@ -84,6 +84,8 @@ Le 21 décembre 2026, tout le pack runtime a été régénéré ou complété av
 | `src/assets/textures/tex-fog.webp` | nappe de brouillard alpha, deux couches en dérive (lot 2) |
 | `src/assets/visuals/bestiary-*` | bestiaire des sept souches dans le journal (lot 3) |
 | `src/assets/icons/vit-*` | icônes vitales de la carte du survivant (lot 3) |
+| `src/assets/props/decor-*` | décors de rue non interactifs semés par `src/decor.js` (lot 4) |
+| `src/assets/icons/cond-*` | icônes d'état du survivant : saignement, entorse, fracture, fourgon (lot 4) |
 | `src/assets/visuals/panel-*.webp`, `loading-briefing.webp` | bandeaux des panneaux base, expéditions/menace, communauté, atelier, recherche et journal |
 
 ### Animation fluide

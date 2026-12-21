@@ -1,6 +1,7 @@
 import { POI_TYPES, ZOMBIE_TYPES } from "./constants.js";
-import { distanceMeters, offsetMeters } from "./geo.js";
-import { artImage, FX_ART, MAP_ART, PROP_ART, TEXTURE_ART } from "./art.js";
+import { distanceMeters, latLngFromLocalMeters, localMeters, offsetMeters } from "./geo.js";
+import { artImage, DECOR_ART, FX_ART, MAP_ART, PROP_ART, TEXTURE_ART } from "./art.js";
+import { DECOR_CELL_METERS, decorAt } from "./decor.js";
 import {
   drawSpriteFrame,
   smoothedHeading,
@@ -41,6 +42,7 @@ export function drawGameOverlay(ctx, project, state, viewport, options = {}) {
     point && point.x >= -padding && point.y >= -padding && point.x <= width + padding && point.y <= height + padding;
 
   drawWeatherBackdrop(ctx, state, viewport);
+  drawDecor(ctx, project, state, viewport);
   drawBase(ctx, project, state, visible);
   drawTravelPath(ctx, project, state);
   drawPois(ctx, project, state, visible, options);
@@ -781,6 +783,61 @@ function drawWeatherForeground(ctx, state, viewport) {
       ctx.moveTo(x, y);
       ctx.lineTo(x - (type === "storm" ? 12 : 8), y + (type === "storm" ? 30 : 20));
       ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+
+// Décors de rue déterministes : la grille visible est déduite de la projection
+// locale (base, +100 m est, +100 m nord), sans dépendre du fournisseur de carte.
+function drawDecor(ctx, project, state, viewport) {
+  const origin = state.base?.pos;
+  if (!origin) return;
+  const o = project(origin);
+  const e = project(offsetMeters(origin, 100, 0));
+  const n = project(offsetMeters(origin, 0, 100));
+  if (!o || !e || !n) return;
+  const ax = (e.x - o.x) / 100, ay = (e.y - o.y) / 100;
+  const bx = (n.x - o.x) / 100, by = (n.y - o.y) / 100;
+  const det = ax * by - bx * ay;
+  const pxPerMeter = Math.hypot(ax, ay);
+  if (!Number.isFinite(det) || Math.abs(det) < 1e-9 || pxPerMeter * DECOR_CELL_METERS < 22) return;
+  const toLocal = (sx, sy) => {
+    const dx = sx - o.x, dy = sy - o.y;
+    return { x: (dx * by - bx * dy) / det, y: (ax * dy - dx * ay) / det };
+  };
+  const corners = [toLocal(0, 0), toLocal(viewport.width, 0), toLocal(0, viewport.height), toLocal(viewport.width, viewport.height)];
+  const pad = 12;
+  const minX = Math.floor((Math.min(...corners.map((c) => c.x)) - pad) / DECOR_CELL_METERS);
+  const maxX = Math.floor((Math.max(...corners.map((c) => c.x)) + pad) / DECOR_CELL_METERS);
+  const minY = Math.floor((Math.min(...corners.map((c) => c.y)) - pad) / DECOR_CELL_METERS);
+  const maxY = Math.floor((Math.max(...corners.map((c) => c.y)) + pad) / DECOR_CELL_METERS);
+  if ((maxX - minX + 1) * (maxY - minY + 1) > 2500) return;
+  const keepClear = [
+    { pos: { x: 0, y: 0 }, radius: (state.base.radius ?? 40) + 25 },
+    ...state.pois.map((poi) => ({ pos: localMeters(origin, poi.pos), radius: 38 }))
+  ];
+  const mapRotation = Math.atan2(ay, ax);
+  ctx.save();
+  ctx.globalAlpha = .92;
+  ctx.shadowColor = COLORS.shadow;
+  ctx.shadowBlur = 6;
+  for (let cx = minX; cx <= maxX; cx += 1) {
+    for (let cy = minY; cy <= maxY; cy += 1) {
+      const decor = decorAt(state.seed ?? 0, cx, cy);
+      if (!decor) continue;
+      if (keepClear.some((zone) => Math.hypot(zone.pos.x - decor.x, zone.pos.y - decor.y) < zone.radius)) continue;
+      const image = artImage(DECOR_ART[decor.kind]);
+      if (!image) continue;
+      const point = project(latLngFromLocalMeters(origin, decor.x, decor.y));
+      if (!point) continue;
+      // Même exagération que les sprites d’acteurs pour rester lisible.
+      const size = decor.meters * pxPerMeter * 3.4;
+      ctx.save();
+      ctx.translate(point.x, point.y);
+      ctx.rotate(decor.rotation + mapRotation);
+      ctx.drawImage(image, -size / 2, -size / 2, size, size);
+      ctx.restore();
     }
   }
   ctx.restore();

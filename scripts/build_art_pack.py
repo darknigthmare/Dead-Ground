@@ -50,6 +50,15 @@ def key_magenta(image: Image.Image) -> Image.Image:
     return keep_main_components(result)
 
 
+def strong_despill(image: Image.Image) -> Image.Image:
+    """Remove every magenta cast (thin branches keep chroma after keying)."""
+    arr = np.asarray(image.convert("RGBA")).astype(np.float32)
+    excess = np.clip(np.minimum(arr[..., 0], arr[..., 2]) - arr[..., 1], 0, None)
+    arr[..., 0] -= excess
+    arr[..., 2] -= excess
+    return Image.fromarray(arr.astype(np.uint8), "RGBA")
+
+
 def keep_main_components(image: Image.Image) -> Image.Image:
     """Drop stray specks smaller than 2 % of the largest opaque island."""
     from scipy.ndimage import binary_dilation, label
@@ -494,6 +503,13 @@ def main() -> None:
         for name in P.ICONS_3:
             save_webp(fit(clean_hidden_rgb(key_magenta(Image.open(raw / f"{name}.png"))), 96, 0.92), ASSETS / "icons" / f"{name}.webp", 88)
         print("batch3 ok")
+
+    if wanted("batch4"):
+        for name in P.DECOR_4:
+            save_webp(fit(strong_despill(clean_hidden_rgb(key_magenta(Image.open(raw / f"{name}.png")))), 160, 0.96), ASSETS / "props" / f"{name}.webp", 88)
+        for name in P.ICONS_4:
+            save_webp(fit(clean_hidden_rgb(key_magenta(Image.open(raw / f"{name}.png"))), 96, 0.92), ASSETS / "icons" / f"{name}.webp", 88)
+        print("batch4 ok")
 
 
 if __name__ == "__main__":

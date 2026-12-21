@@ -10,6 +10,7 @@
 - lot 2 : 7 icônes d’actions, 6 icônes de rôles, 6 nouveaux portraits (12 au total), 3 illustrations de difficulté, 4 illustrations du tutoriel et une texture de brouillard animée ;
 - lot 3 : bestiaire illustré des sept souches dans le journal, six icônes vitales (vie, endurance, infection, bruit, menace, infectés) dans la carte du survivant ;
 - fournisseur **OpenStreetMap** sans clé, activé par défaut : tuiles OSM sous la couche tactique, géocodage Nominatim, lieux réels Overpass (avec miroirs), attribution ODbL visible, option dans les paramètres et section dans la politique de confidentialité ;
+- lot 4 : six décors de rue (épaves, voiture brûlée, barricade, débris, tente, arbre mort) répartis de façon déterministe autour de la base, hors base et hors lieux, et quatre icônes d’état (saignement, entorse, fracture, fourgon) ;
 - `worldSource` `hybrid-openstreetmap` et conservation des lieux `source: "openstreetmap"` à la migration.
 
 ### Modifié

@@ -671,14 +671,19 @@ export class GameUI {
         ? "AVANT-POSTE"
         : formatDistance(distance);
     const conditions = [];
-    if (player.bleeding) conditions.push('<span class="danger">SAIGNEMENT</span>');
-    if (player.injury === "sprain") conditions.push('<span class="warning">ENTORSE</span>');
-    if (player.injury === "fracture") conditions.push('<span class="danger">FRACTURE</span>');
-    if (state.vehicle.active) conditions.push(`<span class="vehicle">▰ FOURGON ${Math.ceil(state.vehicle.condition)}%</span>`);
+    if (player.bleeding) conditions.push(`<span class="danger">${iconMarkup(ICON_ART.conditions.bleeding, "")}SAIGNEMENT</span>`);
+    if (player.injury === "sprain") conditions.push(`<span class="warning">${iconMarkup(ICON_ART.conditions.sprain, "")}ENTORSE</span>`);
+    if (player.injury === "fracture") conditions.push(`<span class="danger">${iconMarkup(ICON_ART.conditions.fracture, "")}FRACTURE</span>`);
+    if (state.vehicle.active) conditions.push(`<span class="vehicle">${iconMarkup(ICON_ART.conditions.vehicle, "▰ ")}FOURGON ${Math.ceil(state.vehicle.condition)}%</span>`);
     else if (state.vehicle.repaired) {
-      conditions.push(`<span class="vehicle">▰ FOURGON GARÉ · ${formatDistance(distanceMeters(player.pos, state.vehicle.pos))}</span>`);
+      conditions.push(`<span class="vehicle">${iconMarkup(ICON_ART.conditions.vehicle, "▰ ")}FOURGON GARÉ · ${formatDistance(distanceMeters(player.pos, state.vehicle.pos))}</span>`);
     }
-    this.root.querySelector("#condition-chips").innerHTML = conditions.join("");
+    const chips = this.root.querySelector("#condition-chips");
+    const chipsHtml = conditions.join("");
+    if (chips.dataset.key !== chipsHtml) {
+      chips.dataset.key = chipsHtml;
+      chips.innerHTML = chipsHtml;
+    }
     this.root.querySelector("#player-status-label").textContent =
       player.infection >= 75 ? "CONTAMINÉ" :
       player.health < 25 ? "CRITIQUE" :

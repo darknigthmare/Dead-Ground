@@ -89,6 +89,16 @@ const APP_SHELL = [
   "./src/assets/visuals/bestiary-spitter.webp",
   "./src/assets/visuals/bestiary-armored.webp",
   "./src/assets/visuals/bestiary-alpha.webp",
+  "./src/assets/icons/cond-bleeding.webp",
+  "./src/assets/icons/cond-sprain.webp",
+  "./src/assets/icons/cond-fracture.webp",
+  "./src/assets/icons/cond-vehicle.webp",
+  "./src/assets/props/decor-car-wreck.webp",
+  "./src/assets/props/decor-burnt-car.webp",
+  "./src/assets/props/decor-barricade.webp",
+  "./src/assets/props/decor-debris.webp",
+  "./src/assets/props/decor-tent.webp",
+  "./src/assets/props/decor-dead-tree.webp",
   "./src/assets/props/poi-house.webp",
   "./src/assets/props/poi-market.webp",
   "./src/assets/props/poi-pharmacy.webp",
@@ -165,7 +175,8 @@ const APP_SHELL = [
   "./src/maps/google-map.js",
   "./src/maps/fallback-map.js",
   "./src/maps/osm-map.js",
-  "./src/osm.js"
+  "./src/osm.js",
+  "./src/decor.js"
 ];
 
 self.addEventListener("install", (event) => {

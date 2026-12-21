@@ -50,6 +50,11 @@ def jobs():
         yield name, "1024x1024", "high", f"{P.BESTIARY} Subject: {desc}."
     for name, desc in P.ICONS_3.items():
         yield name, "1024x1024", "medium", f"{P.ICON} Subject: {desc}."
+    # lot 4
+    for name, desc in P.DECOR_4.items():
+        yield name, "1024x1024", "medium", f"{P.SPRITE} {desc}"
+    for name, desc in P.ICONS_4.items():
+        yield name, "1024x1024", "medium", f"{P.ICON} Subject: {desc}."
 
 
 def generate(out: Path, name: str, size: str, quality: str, prompt: str) -> str:

@@ -225,3 +225,21 @@ ICONS_3 = {
     "vit-threat": "a red warning triangle over a claw mark",
     "vit-infected": "a pale infected skull silhouette with red eyes, no gore",
 }
+
+# ---------------------------------------------------------------- lot 4
+
+DECOR_4 = {
+    "decor-car-wreck": "A rusty abandoned compact car seen from directly above, doors open, flat tyres, cracked windshield, dusty roof.",
+    "decor-burnt-car": "A burnt-out car shell seen from directly above, blackened metal, no paint left, scorched interior, broken glass around.",
+    "decor-barricade": "A short improvised road barricade seen from directly above: two concrete blocks, a wooden pallet and coils of barbed wire.",
+    "decor-debris": "A small pile of street debris seen from directly above: broken bricks, a fallen street sign, torn bags and a tyre.",
+    "decor-tent": "An abandoned small camping tent seen from directly above, torn olive fabric, a sleeping bag and cooking pot beside it.",
+    "decor-dead-tree": "A leafless dead tree seen from directly above, dark twisted branches spreading out, a few dry leaves on the ground.",
+}
+
+ICONS_4 = {
+    "cond-bleeding": "a single dark red blood drop with a bandage strip across it",
+    "cond-sprain": "an ankle wrapped in an elastic support bandage, orange warning glow",
+    "cond-fracture": "a white bone cracked in two with a red jagged line",
+    "cond-vehicle": "a rugged olive expedition van seen from the side",
+}
