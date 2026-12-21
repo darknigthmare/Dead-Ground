@@ -135,6 +135,7 @@ export class GameUI {
           </div>
           <div class="hud-tools hud-card">
             <button type="button" data-action="toggle-sound" class="hud-icon" aria-label="Activer ou couper le son"><img class="art-icon sound-on" src="${ICON_ART.ui["sound-on"]}" alt="" width="96" height="96" decoding="async" /><img class="art-icon sound-off" src="${ICON_ART.ui["sound-off"]}" alt="" width="96" height="96" decoding="async" /></button>
+            <button type="button" data-action="toggle-view" class="hud-icon view-toggle" aria-pressed="false" aria-label="Vue immersive" title="Vue immersive (C)"><span aria-hidden="true">3D</span></button>
             <button type="button" data-action="pause" class="hud-icon" aria-label="Mettre en pause">${iconMarkup(ICON_ART.ui.pause, "Ⅱ")}</button>
           </div>
         </header>
@@ -441,6 +442,7 @@ export class GameUI {
       "build-beacon": () => this.callbacks.buildBeacon?.(),
       "call-evacuation": () => this.callbacks.callEvacuation?.(),
       "toggle-sound": () => this.callbacks.toggleSound?.(),
+      "toggle-view": () => this.callbacks.toggleView?.(),
       "next-tutorial": () => this.callbacks.nextTutorial?.(),
       "skip-tutorial": () => this.callbacks.skipTutorial?.(),
       "export-save": () => this.callbacks.exportSave?.(),
@@ -620,6 +622,11 @@ export class GameUI {
     const soundButton = this.root.querySelector('[data-action="toggle-sound"]');
     soundButton.setAttribute("aria-pressed", String(settings.soundEnabled !== false));
     soundButton.setAttribute("aria-label", settings.soundEnabled === false ? "Activer le son" : "Couper le son");
+    const viewButton = this.root.querySelector('[data-action="toggle-view"]');
+    const immersive = settings.immersiveView === true && this.shell.dataset.mapProvider !== "google";
+    viewButton.setAttribute("aria-pressed", String(immersive));
+    viewButton.setAttribute("aria-label", immersive ? "Revenir à la vue carte" : "Passer en vue immersive");
+    viewButton.firstElementChild.textContent = immersive ? "2D" : "3D";
 
     this.renderResources(state.resources);
     this.renderVitals(state);

@@ -345,6 +345,54 @@ def build_actor(raw: Path, actor_id: str, spec: dict) -> dict:
     return {"file": spec["file"], "width": atlas.width, "height": atlas.height, "clips": clips}
 
 
+UP_CELL = (128, 256)
+
+
+def build_upright(raw: Path, name: str) -> dict:
+    master = trim(strong_despill(clean_hidden_rgb(key_magenta(Image.open(raw / f"{name}.png")))))
+    cw, ch = UP_CELL
+    big_w, big_h = cw * 2, ch * 2
+    scale = min(big_h * 0.9 / master.height, big_w * 0.94 / master.width)
+    body = master.resize((round(master.width * scale), round(master.height * scale)), Image.LANCZOS)
+    base = Image.new("RGBA", (big_w, big_h))
+    left = (big_w - body.width) // 2
+    top = big_h - body.height - 6
+    base.alpha_composite(body, (left, top))
+    arr = np.asarray(base).astype(np.float32)
+    hip = top + int(body.height * 0.56)
+    centre = big_w // 2
+    rows = np.arange(big_h)
+
+    def frame(lift_l: float, lift_r: float, bob: float, shift: float, breathe: float = 0.0) -> Image.Image:
+        out = np.zeros_like(arr)
+        for x0, x1, lift in ((0, centre, lift_l), (centre, big_w, lift_r)):
+            src = np.where(rows >= hip, hip + (rows - hip) * (1 + lift), rows)
+            if breathe:
+                src = np.where(rows < hip, hip - (hip - rows) * (1 - breathe), src)
+            src = np.round(src).astype(int)
+            valid = (src >= 0) & (src < big_h)
+            out[valid, x0:x1] = arr[src[valid], x0:x1]
+        img = Image.fromarray(out.astype(np.uint8), "RGBA")
+        img = img.transform(img.size, Image.AFFINE, (1, 0, -shift, 0, 1, bob), resample=Image.BICUBIC)
+        return img.resize(UP_CELL, Image.LANCZOS)
+
+    walk = []
+    for i in range(8):
+        phase = math.sin(i / 8 * 2 * math.pi)
+        walk.append(frame(max(0.0, phase) * 0.16, max(0.0, -phase) * 0.16, abs(phase) * 5, phase * 3))
+    idle = [frame(0, 0, 0, 0, 0.012 * math.sin(i / 4 * 2 * math.pi)) for i in range(4)]
+    atlas = Image.new("RGBA", (8 * cw, 2 * ch))
+    for row, images in enumerate((idle, walk)):
+        for column, image in enumerate(images):
+            atlas.alpha_composite(image, (column * cw, row * ch))
+    atlas = clean_hidden_rgb(atlas)
+    save_webp(atlas, ASSETS / "sprites" / f"{name}.webp", 88)
+    return {
+        "file": f"{name}.webp", "width": atlas.width, "height": atlas.height,
+        "clips": {"idle": {"row": 0, "frames": 4, "fps": 4}, "walk": {"row": 1, "frames": 8, "fps": 10}},
+    }
+
+
 def touches_border(image: Image.Image) -> bool:
     alpha = np.asarray(image)[..., 3] > 8
     return bool(alpha[0].any() or alpha[-1].any() or alpha[:, 0].any() or alpha[:, -1].any())
@@ -596,6 +644,35 @@ def main() -> None:
         for name in P.TRACKS_11:
             save_webp(fit(strong_despill(clean_hidden_rgb(key_magenta(Image.open(raw / f"{name}.png")))), 96, 0.94), ASSETS / "fx" / f"{name}.webp", 88)
         print("batch11 ok")
+
+    if wanted("batch13"):
+        # Figurines debout de la vue immersive : marche procédurale (jambe levée en
+        # alternance, rebond, balancement) sur un master de face ou de dos.
+        upright = {}
+        for name in P.UPRIGHT_13:
+            info = build_upright(raw, name)
+            upright[name] = info
+            print("upright", name, info["width"], info["height"])
+        # Disposition reprise telle quelle par UPRIGHT_CELL / UPRIGHT_CLIPS de src/art.js.
+        clouds = Image.open(raw / "sky-clouds.png").convert("L").resize((1536, 1024), Image.LANCZOS)
+        clouds = clouds.crop((0, 160, 1536, 864)).resize((1024, 470), Image.LANCZOS)
+        lum = np.asarray(clouds).astype(np.float32) / 255.0
+        alpha = np.clip((lum - 0.06) / 0.8, 0, 1) ** 0.9
+        tone = (200 + lum * 55).astype(np.uint8)
+        cloud_rgba = np.dstack([tone, tone, tone, (alpha * 255).astype(np.uint8)])
+        save_webp(Image.fromarray(cloud_rgba, "RGBA"), ASSETS / "visuals" / "sky-clouds.webp", 80)
+        skyline = strong_despill(clean_hidden_rgb(key_magenta(Image.open(raw / "sky-skyline.png"))))
+        # Silhouette monochrome : plus de brume ni de fumée translucides à frange.
+        sk = np.asarray(skyline).astype(np.float32)
+        lum = sk[..., :3].mean(axis=2, keepdims=True) / 255.0
+        tint = np.array([52.0, 58.0, 46.0]) + lum * np.array([60.0, 62.0, 48.0])
+        sk_alpha = np.where(sk[..., 3] > 150, 255.0, 0.0)
+        skyline = keep_main_components(Image.fromarray(np.dstack([tint, sk_alpha]).astype(np.uint8), "RGBA"))
+        box = skyline.getchannel("A").point(lambda v: 255 if v > 10 else 0).getbbox()
+        skyline = skyline.crop((0, box[1], skyline.width, skyline.height))
+        skyline = skyline.resize((1280, max(1, round(skyline.height * 1280 / skyline.width))), Image.LANCZOS)
+        save_webp(skyline, ASSETS / "visuals" / "sky-skyline.webp", 84)
+        print("batch13 ok", skyline.size)
 
 
 if __name__ == "__main__":

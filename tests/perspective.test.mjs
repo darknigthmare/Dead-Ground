@@ -1,0 +1,80 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { groundMatrixCss, groundToScreen, immersiveCamera, screenToGround } from "../src/perspective.js";
+
+const camera = immersiveCamera(1440, 1000);
+
+test("l'ancre du sol tombe sur l'ancre écran à l'échelle 1", () => {
+  const point = groundToScreen(camera, camera.anchorX, camera.anchorY);
+  assert.ok(Math.abs(point.x - 720) < 1e-9);
+  assert.ok(Math.abs(point.y - 680) < 1e-9);
+  assert.ok(Math.abs(point.scale - 1) < 1e-9);
+});
+
+test("le sol couvre l'écran sous le bord lointain, qui reste sous l'horizon", () => {
+  assert.ok(camera.horizonY > 200 && camera.horizonY < 300);
+  assert.ok(camera.farEdgeY > camera.horizonY && camera.farEdgeY < 450);
+  const bottomLeft = groundToScreen(camera, 0, camera.groundHeight);
+  assert.ok(bottomLeft.y >= 1000 && bottomLeft.x <= 0);
+  const farLeft = groundToScreen(camera, 0, 0);
+  const farRight = groundToScreen(camera, camera.groundWidth, 0);
+  assert.ok(farLeft.x <= 0 && farRight.x >= 1440);
+});
+
+test("écran ↔ sol sont inverses, rien au-dessus de l'horizon", () => {
+  for (const [x, y] of [[100, 900], [720, 500], [1300, 420]]) {
+    const ground = screenToGround(camera, x, y);
+    const back = groundToScreen(camera, ground.x, ground.y);
+    assert.ok(Math.abs(back.x - x) < 1e-6 && Math.abs(back.y - y) < 1e-6);
+  }
+  assert.equal(screenToGround(camera, 720, camera.horizonY - 5), null);
+});
+
+test("la matrice CSS applique la même homographie", () => {
+  const m = groundMatrixCss(camera).slice(9, -1).split(",").map(Number);
+  for (const [gx, gy] of [[0, 0], [camera.anchorX, camera.anchorY], [300, camera.groundHeight]]) {
+    const x = m[0] * gx + m[4] * gy + m[12];
+    const y = m[1] * gx + m[5] * gy + m[13];
+    const w = m[3] * gx + m[7] * gy + m[15];
+    const expected = groundToScreen(camera, gx, gy);
+    assert.ok(Math.abs(x / w - expected.x) < 0.01 && Math.abs(y / w - expected.y) < 0.01);
+  }
+});
+
+import { celestialPosition, skyColors, uprightFrame } from "../src/immersive.js";
+import { UPRIGHT_ART, UPRIGHT_CELL } from "../src/art.js";
+
+test("le ciel suit l'heure et la météo", () => {
+  const noon = skyColors(12 * 60, "clear");
+  const night = skyColors(23 * 60, "clear");
+  const storm = skyColors(12 * 60, "storm");
+  assert.equal(noon.darkness, 0);
+  assert.equal(night.darkness, 1);
+  assert.notEqual(noon.top, night.top);
+  assert.notEqual(noon.top, storm.top);
+  const sum = (rgb) => rgb.match(/\d+/g).map(Number).reduce((a, b) => a + b, 0);
+  assert.ok(sum(storm.top) < sum(noon.top), "l'orage assombrit le ciel");
+  assert.ok(sum(night.top) < sum(noon.top), "la nuit assombrit le ciel");
+});
+
+test("le soleil monte à midi, la lune la nuit", () => {
+  const noon = celestialPosition(13 * 60);
+  const dawn = celestialPosition(6 * 60 + 10);
+  const midnight = celestialPosition(25 * 60);
+  assert.ok(noon.sun && dawn.sun && !midnight.sun);
+  assert.ok(noon.y < 0.25 && dawn.y > 0.9, "zénith à midi, horizon à l'aube");
+  assert.ok(dawn.x < noon.x);
+});
+
+test("les figurines debout : dos ou face, marche animée, immobile figée en mouvement réduit", () => {
+  const back = uprightFrame({ figure: "player", front: false, moving: true, fast: false }, 250, 0, false);
+  const front = uprightFrame({ figure: "player", front: true, moving: false, fast: false }, 250, 0, false);
+  assert.equal(back.src, UPRIGHT_ART["player-back"]);
+  assert.equal(front.src, UPRIGHT_ART["player-front"]);
+  assert.equal(back.sy, UPRIGHT_CELL.height);
+  assert.equal(front.sy, 0);
+  const frames = new Set([0, 100, 200, 300, 400, 500, 600, 700].map((t) => uprightFrame({ figure: "walker", moving: true }, t, 0, false).sx));
+  assert.ok(frames.size >= 6, "la marche défile");
+  assert.equal(uprightFrame({ figure: "runner", moving: true }, 777, 0, true).sx, 0);
+  assert.equal(uprightFrame({ figure: "inconnu", moving: false }, 0, 0, false).src, UPRIGHT_ART.walker);
+});

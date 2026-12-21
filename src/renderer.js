@@ -41,7 +41,7 @@ export function drawGameOverlay(ctx, project, state, viewport, options = {}) {
   const visible = (point, padding = 70) =>
     point && point.x >= -padding && point.y >= -padding && point.x <= width + padding && point.y <= height + padding;
 
-  drawWeatherBackdrop(ctx, state, viewport);
+  drawWeatherBackdrop(ctx, state, viewport, options);
   drawDecor(ctx, project, state, viewport);
   drawTrails(ctx, project, state, options);
   drawBase(ctx, project, state, visible);
@@ -54,6 +54,8 @@ export function drawGameOverlay(ctx, project, state, viewport, options = {}) {
   drawEffects(ctx, project, state, visible);
   drawPlayer(ctx, project, state, visible, options);
   drawNightLighting(ctx, project, state, viewport, options);
+  // Vue immersive : figurines, pluie et ciel sont dessinés debout, à l'écran.
+  if (options.billboards) return;
   drawInfectedEyes(ctx, state);
   drawCrows(ctx, state, viewport, options);
   drawWeatherForeground(ctx, state, viewport);
@@ -725,6 +727,16 @@ function drawZombies(ctx, project, state, visible, options) {
     const scale = spriteScaleForZoom(options.zoom);
 
     const displaySize = Math.max(zombie.type === "alpha" ? 62 : 32, size * 4.8 + 12) * scale;
+    const healthBar = hurt || ["brute", "armored", "alpha"].includes(zombie.type);
+    if (options.billboards) {
+      options.billboards.push({
+        id: zombie.id, figure: zombie.type, x: point.x, y: point.y, height: displaySize * 1.7,
+        moving: clip === "move" || clip === "attack", fast: zombie.type === "runner" || clip === "attack",
+        heading, hurt: clip === "hurt", boss: Boolean(config.boss), front: true,
+        health: healthBar ? Math.max(0, zombie.health / zombie.maxHealth) : null
+      });
+      continue;
+    }
     if (clip !== "hurt") {
       // Yeux luisants, dessinés après le voile de nuit.
       const headX = point.x + Math.sin(heading) * displaySize * 0.3;
@@ -791,7 +803,7 @@ function drawZombies(ctx, project, state, visible, options) {
     }
     ctx.restore();
 
-    if (hurt || ["brute", "armored", "alpha"].includes(zombie.type)) {
+    if (healthBar) {
       const ratio = Math.max(0, zombie.health / zombie.maxHealth);
       const barWidth = config.boss ? 36 : 22;
       ctx.fillStyle = "rgba(0,0,0,.78)";
@@ -871,7 +883,15 @@ function drawPlayer(ctx, project, state, visible, options) {
     }
   }
   let spriteDrawn = false;
-  if (useVehicle) {
+  if (options.billboards && !useVehicle && !terminal) {
+    // Le survivant est vu de dos quand il s'éloigne de la caméra (vers le nord).
+    options.billboards.push({
+      id: "player", figure: "player", x: point.x, y: point.y, height: 48 * scale * 1.75,
+      moving: clip === "walk" || clip === "sprint", fast: clip === "sprint", heading,
+      hurt: clip === "hurt", boss: false, front: Math.cos(heading) < -0.2, health: null, player: true
+    });
+    spriteDrawn = true;
+  } else if (useVehicle) {
     const conditionRatio = Math.max(0, Math.min(1, state.vehicle.condition / Math.max(1, state.vehicle.maxCondition)));
     spriteDrawn = drawSpriteFrame(
       ctx,
@@ -1133,7 +1153,7 @@ function drawEffects(ctx, project, state, visible) {
   }
 }
 
-function drawWeatherBackdrop(ctx, state, viewport) {
+function drawWeatherBackdrop(ctx, state, viewport, options = {}) {
   const type = state.weather?.type ?? "clear";
   if (type === "clear") return;
   ctx.save();
@@ -1151,7 +1171,7 @@ function drawWeatherBackdrop(ctx, state, viewport) {
       ctx.fillRect(0, 0, viewport.width, viewport.height);
       // Un éclair peint, placé selon le cycle courant de l'orage.
       const cycle = Math.floor(now * .0007 / (Math.PI * 2));
-      const bolt = artImage(FX_ART.lightning);
+      const bolt = options.billboards ? null : artImage(FX_ART.lightning);
       if (bolt) {
         const height = viewport.height * .55;
         ctx.globalAlpha = .8;
@@ -1163,7 +1183,7 @@ function drawWeatherBackdrop(ctx, state, viewport) {
   ctx.restore();
 }
 
-function drawWeatherForeground(ctx, state, viewport) {
+export function drawWeatherForeground(ctx, state, viewport) {
   const type = state.weather?.type ?? "clear";
   if (!["rain", "storm", "fog"].includes(type)) return;
   const now = performanceNow();

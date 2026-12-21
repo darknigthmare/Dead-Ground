@@ -85,6 +85,15 @@ export const DIFFICULTY_ART = names("difficulty-", "visuals", ["easy", "normal",
 
 export const TUTORIAL_ART = Object.freeze([1, 2, 3, 4].map((step) => `${ROOT}/visuals/tutorial-${step}.webp`));
 
+// Vue immersive : figurines debout (inactif 4 images, marche 8 images) et ciel.
+export const UPRIGHT_ART = names("up-", "sprites", ["player-back", "player-front", "walker", "runner", "brute", "screamer", "spitter", "armored", "alpha"]);
+export const UPRIGHT_CELL = Object.freeze({ width: 128, height: 256 });
+export const UPRIGHT_CLIPS = Object.freeze({
+  idle: Object.freeze({ row: 0, frames: 4, fps: 4 }),
+  walk: Object.freeze({ row: 1, frames: 8, fps: 10 })
+});
+export const SKY_ART = names("sky-", "visuals", ["clouds", "skyline"]);
+
 export const ART_ASSET_PATHS = Object.freeze([
   ...Object.values(PROP_ART),
   ...Object.values(MAP_ART),
@@ -98,7 +107,9 @@ export const ART_ASSET_PATHS = Object.freeze([
   ...Object.values(BESTIARY_ART),
   ...Object.values(DECOR_ART),
   ...Object.values(STRUCTURE_MAP_ART),
-  ...Object.values(EVENT_ART)
+  ...Object.values(EVENT_ART),
+  ...Object.values(UPRIGHT_ART),
+  ...Object.values(SKY_ART)
 ]);
 
 /**
@@ -133,7 +144,7 @@ export function artImage(src) {
 }
 
 export function preloadMapArt() {
-  for (const src of [...Object.values(PROP_ART), ...Object.values(MAP_ART), ...Object.values(FX_ART), ...Object.values(TEXTURE_ART), ...Object.values(DECOR_ART), ...Object.values(STRUCTURE_MAP_ART)]) {
+  for (const src of [...Object.values(PROP_ART), ...Object.values(MAP_ART), ...Object.values(FX_ART), ...Object.values(TEXTURE_ART), ...Object.values(DECOR_ART), ...Object.values(STRUCTURE_MAP_ART), ...Object.values(UPRIGHT_ART), ...Object.values(SKY_ART)]) {
     artImage(src);
   }
 }

@@ -14,6 +14,27 @@ import {
 const MAX_CACHED_TILES = 256;
 
 /**
+ * Étalonnage tactique appliqué une seule fois par tuile (un filtre canvas à
+ * chaque image coûte cher) : désaturée et assombrie comme le satellite.
+ * @param {HTMLImageElement} image
+ */
+function gradeTile(image) {
+  if (typeof document === "undefined") return null;
+  const canvas = document.createElement("canvas");
+  canvas.width = OSM_TILE_SIZE;
+  canvas.height = OSM_TILE_SIZE;
+  const ctx = canvas.getContext("2d");
+  if (!ctx || !("filter" in ctx)) return null;
+  ctx.filter = "grayscale(.45) sepia(.18) brightness(.62) contrast(1.08)";
+  try {
+    ctx.drawImage(image, 0, 0, OSM_TILE_SIZE, OSM_TILE_SIZE);
+  } catch {
+    return null;
+  }
+  return canvas;
+}
+
+/**
  * Carte OpenStreetMap : tuiles raster sous la couche tactique, terrain
  * procédural en secours tant qu'une tuile manque (hors ligne compris).
  * Hérite de la projection, du déplacement et du zoom du terrain de secours.
@@ -23,7 +44,7 @@ export class OsmMapAdapter extends FallbackMapAdapter {
     super(options);
     this.provider = "osm";
     this.tileTemplate = options.tileUrl || OSM_TILE_URL;
-    /** @type {Map<string, { image: HTMLImageElement, ready: boolean, failed: boolean }>} */
+    /** @type {Map<string, { image: HTMLImageElement, graded: HTMLCanvasElement | null, ready: boolean, failed: boolean }>} */
     this.tiles = new Map();
     this.canvas.setAttribute("aria-label", "Carte OpenStreetMap");
     this.attribution = document.createElement("div");
@@ -55,8 +76,6 @@ export class OsmMapAdapter extends FallbackMapAdapter {
     const limit = 2 ** zoom;
 
     ctx.save();
-    // Étalonnage tactique : tuiles désaturées et assombries comme le satellite.
-    if ("filter" in ctx) ctx.filter = "grayscale(.45) sepia(.18) brightness(.62) contrast(1.08)";
     ctx.imageSmoothingEnabled = true;
     let drawn = 0;
     for (let y = minY; y <= maxY; y += 1) {
@@ -80,14 +99,14 @@ export class OsmMapAdapter extends FallbackMapAdapter {
   drawTile(ctx, z, x, y, sx, sy, span) {
     const tile = this.tile(z, x, y);
     if (tile.ready) {
-      ctx.drawImage(tile.image, sx, sy, span + 0.6, span + 0.6);
+      ctx.drawImage(tile.graded ?? tile.image, sx, sy, span + 0.6, span + 0.6);
       return true;
     }
     if (z <= 1) return false;
     const parent = this.tiles.get(`${z - 1}/${x >> 1}/${y >> 1}`);
     if (!parent?.ready) return false;
     const half = OSM_TILE_SIZE / 2;
-    ctx.drawImage(parent.image, (x & 1) * half, (y & 1) * half, half, half, sx, sy, span + 0.6, span + 0.6);
+    ctx.drawImage(parent.graded ?? parent.image, (x & 1) * half, (y & 1) * half, half, half, sx, sy, span + 0.6, span + 0.6);
     return true;
   }
 
@@ -102,8 +121,12 @@ export class OsmMapAdapter extends FallbackMapAdapter {
     }
     const image = new Image();
     image.decoding = "async";
-    record = { image, ready: false, failed: false };
-    image.addEventListener("load", () => { record.ready = true; }, { once: true });
+    record = { image, graded: null, ready: false, failed: false };
+    image.addEventListener("load", () => {
+      record.graded = gradeTile(image);
+      record.ready = true;
+      this.terrainVersion += 1;
+    }, { once: true });
     image.addEventListener("error", () => { record.failed = true; }, { once: true });
     image.src = tileUrl(z, x, y, this.tileTemplate);
     this.tiles.set(key, record);

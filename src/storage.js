@@ -106,7 +106,8 @@ export function loadSettings() {
       soundEnabled: stored.soundEnabled !== false,
       reducedMotion: stored.reducedMotion === true,
       tutorialSeen: stored.tutorialSeen === true,
-      openStreetMap: stored.openStreetMap !== false
+      openStreetMap: stored.openStreetMap !== false,
+      immersiveView: stored.immersiveView === true
     };
   } catch {
     return {
@@ -114,7 +115,8 @@ export function loadSettings() {
       soundEnabled: true,
       reducedMotion: false,
       tutorialSeen: false,
-      openStreetMap: true
+      openStreetMap: true,
+      immersiveView: false
     };
   }
 }

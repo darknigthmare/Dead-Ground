@@ -73,6 +73,12 @@ def jobs():
         yield name, "1024x1024", "medium", f"{desc} {P.STYLE} {P.CHROMA}"
     for name, desc in P.TRACKS_11.items():
         yield name, "1024x1024", "medium", f"{desc} {P.CHROMA}"
+    # lot 13 : vue immersive
+    for name, desc in P.UPRIGHT_13.items():
+        yield name, "1024x1536", "high", f"{P.UPRIGHT} {desc}"
+    for name, desc in P.SKY_13.items():
+        yield name, "1536x1024", "medium", desc
+    yield "sky-skyline", "1536x1024", "high", P.SKYLINE_13
 
 
 def generate(out: Path, name: str, size: str, quality: str, prompt: str) -> str:

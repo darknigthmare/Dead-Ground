@@ -5,12 +5,14 @@ import {
 } from "../geo.js";
 import { stableNoise } from "../rng.js";
 import { artImage, TEXTURE_ART } from "../art.js";
+import { drawImmersiveScene } from "../immersive.js";
+import { groundMatrixCss, immersiveCamera, screenToGround } from "../perspective.js";
 
 // Taille réelle couverte par une répétition de texture, en mètres.
 const TEXTURE_METERS = Object.freeze({ ground: 48, asphalt: 14, roof: 22, tiles: 9, rubble: 30 });
 
 export class FallbackMapAdapter {
-  constructor({ container, center, onClick, onStatus, seed = 1337, reducedMotion = false }) {
+  constructor({ container, center, onClick, onStatus, seed = 1337, reducedMotion = false, immersive = false }) {
     this.container = container;
     this.origin = { ...center };
     this.center = { ...center };
@@ -21,6 +23,17 @@ export class FallbackMapAdapter {
     this.onStatus = onStatus ?? (() => {});
     this.seed = seed >>> 0;
     this.reducedMotion = Boolean(reducedMotion);
+    this.immersive = Boolean(immersive);
+    /** @type {ReturnType<typeof immersiveCamera> | null} */
+    this.camera = null;
+    /** Incrémenté quand une tuile arrive : invalide le fond de carte en cache. */
+    this.terrainVersion = 0;
+    /** @type {HTMLCanvasElement | null} */
+    this.terrainCanvas = null;
+    /** @type {CanvasRenderingContext2D | null} */
+    this.terrainCtx = null;
+    this.terrainKey = "";
+    this.uprightDpr = 1;
     this.animationTimeMs = 0;
     /** @type {Map<string, CanvasPattern>} */
     this.patterns = new Map();
@@ -35,8 +48,14 @@ export class FallbackMapAdapter {
     this.canvas.className = "map-surface fallback-map-surface";
     this.canvas.tabIndex = 0;
     this.canvas.setAttribute("aria-label", "Carte procédurale de secours");
-    this.container.replaceChildren(this.canvas);
+    // Couche debout de la vue immersive : ciel, figurines et météo, au-dessus du sol incliné.
+    this.upright = document.createElement("canvas");
+    this.upright.className = "map-upright";
+    this.upright.setAttribute("aria-hidden", "true");
+    this.upright.hidden = true;
+    this.container.replaceChildren(this.canvas, this.upright);
     this.ctx = this.canvas.getContext("2d");
+    this.uprightCtx = this.upright.getContext("2d");
 
     this.boundPointerDown = (event) => this.pointerDown(event);
     this.boundPointerMove = (event) => this.pointerMove(event);
@@ -63,6 +82,13 @@ export class FallbackMapAdapter {
 
   setMode(mode) {
     this.mode = mode;
+    this.resize();
+  }
+
+  /** Vue immersive (sol incliné, ciel, figurines debout) en partie. */
+  setImmersive(value) {
+    this.immersive = Boolean(value);
+    this.resize();
   }
 
   setSelection(position) {
@@ -109,13 +135,57 @@ export class FallbackMapAdapter {
     const width = Math.max(1, Math.round(rect.width));
     const height = Math.max(1, Math.round(rect.height));
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    this.width = width;
-    this.height = height;
-    this.dpr = dpr;
-    this.canvas.width = Math.round(width * dpr);
-    this.canvas.height = Math.round(height * dpr);
-    this.canvas.style.width = `${width}px`;
-    this.canvas.style.height = `${height}px`;
+    const camera = this.immersive && this.mode === "game" ? immersiveCamera(width, height) : null;
+    this.camera = camera;
+    this.upright.hidden = !camera;
+    this.canvas.classList.toggle("is-tilted", Boolean(camera));
+    if (camera) {
+      // Le sol, bien plus grand que l'écran, est rendu à 1 px CSS par pixel.
+      this.width = camera.groundWidth;
+      this.height = camera.groundHeight;
+      this.dpr = 1;
+      this.canvas.style.transform = groundMatrixCss(camera);
+      this.upright.width = Math.round(width * dpr);
+      this.upright.height = Math.round(height * dpr);
+      this.upright.style.width = `${width}px`;
+      this.upright.style.height = `${height}px`;
+      this.uprightDpr = dpr;
+    } else {
+      this.width = width;
+      this.height = height;
+      this.dpr = dpr;
+      this.canvas.style.transform = "";
+    }
+    this.canvas.width = Math.round(this.width * this.dpr);
+    this.canvas.height = Math.round(this.height * this.dpr);
+    this.canvas.style.width = `${this.width}px`;
+    this.canvas.style.height = `${this.height}px`;
+  }
+
+  /** Centre de rendu : en vue immersive, décalé vers le nord pour ancrer le survivant bas à l'écran. */
+  withGroundView(callback) {
+    if (!this.camera) return callback();
+    const saved = this.center;
+    this.center = latLngFromLocalMeters(saved, 0, (this.camera.anchorY - this.height / 2) / this.pixelsPerMeter);
+    try {
+      return callback();
+    } finally {
+      this.center = saved;
+    }
+  }
+
+  /** Point écran (coordonnées client) → pixel du sol, ou null au-dessus de l'horizon. */
+  groundPoint(clientX, clientY) {
+    const rect = this.container.getBoundingClientRect();
+    const x = clientX - rect.left;
+    const y = clientY - rect.top;
+    return this.camera ? screenToGround(this.camera, x, y) : { x, y };
+  }
+
+  /** Point écran (coordonnées client) → position, ou null au-dessus de l'horizon. */
+  screenToLatLng(clientX, clientY) {
+    const point = this.groundPoint(clientX, clientY);
+    return point ? this.withGroundView(() => this.unproject(point.x, point.y)) : null;
   }
 
   project(position) {
@@ -134,8 +204,12 @@ export class FallbackMapAdapter {
 
   render() {
     if (!this.ctx || !this.width || !this.height) return;
+    if (this.camera) {
+      this.renderImmersive();
+      return;
+    }
     this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-    this.drawProceduralTerrain();
+    this.drawTerrain();
     if (this.mode === "select") {
       drawSelectionOverlay(this.ctx, (position) => this.project(position), this.selection, {
         width: this.width,
@@ -155,6 +229,71 @@ export class FallbackMapAdapter {
         }
       );
     }
+  }
+
+  renderImmersive() {
+    const camera = this.camera;
+    /** @type {Array<any>} */
+    const billboards = [];
+    this.withGroundView(() => {
+      this.ctx.setTransform(1, 0, 0, 1, 0, 0);
+      this.drawTerrain();
+      drawGameOverlay(
+        this.ctx,
+        (position) => this.project(position),
+        this.snapshot,
+        { width: this.width, height: this.height },
+        {
+          zoom: 14 + this.pixelsPerMeter / 0.34,
+          clear: false,
+          reducedMotion: this.reducedMotion,
+          animationTimeMs: this.animationTimeMs,
+          billboards
+        }
+      );
+    });
+    const dpr = this.uprightDpr || 1;
+    this.uprightCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    drawImmersiveScene(this.uprightCtx, camera, billboards, this.snapshot, {
+      reducedMotion: this.reducedMotion,
+      animationTimeMs: this.animationTimeMs,
+      parallaxX: localMeters(this.origin, this.center).x * this.pixelsPerMeter
+    });
+  }
+
+  /**
+   * Fond de carte mis en cache : redessiné seulement quand la vue, la taille,
+   * les textures ou les tuiles changent, puis recopié à chaque image.
+   */
+  drawTerrain() {
+    const key = [this.center?.lat, this.center?.lng, this.pixelsPerMeter, this.width, this.height, this.dpr, this.patterns?.size, this.terrainVersion].join("|");
+    if (!this.terrainCanvas && typeof document !== "undefined") {
+      this.terrainCanvas = document.createElement("canvas");
+      this.terrainCtx = this.terrainCanvas.getContext("2d");
+    }
+    if (!this.terrainCtx) {
+      this.drawProceduralTerrain();
+      return;
+    }
+    if (this.terrainKey !== key) {
+      if (this.terrainCanvas.width !== this.canvas.width || this.terrainCanvas.height !== this.canvas.height) {
+        this.terrainCanvas.width = this.canvas.width;
+        this.terrainCanvas.height = this.canvas.height;
+      }
+      const target = this.ctx;
+      this.ctx = this.terrainCtx;
+      try {
+        this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+        this.drawProceduralTerrain();
+      } finally {
+        this.ctx = target;
+      }
+      this.terrainKey = key;
+    }
+    this.ctx.save();
+    this.ctx.setTransform(1, 0, 0, 1, 0, 0);
+    this.ctx.drawImage(this.terrainCanvas, 0, 0);
+    this.ctx.restore();
   }
 
   drawProceduralTerrain() {
@@ -289,6 +428,7 @@ export class FallbackMapAdapter {
   }
 
   drawVignette(ctx, width, height) {
+    if (this.camera) return;
     const gradient = ctx.createRadialGradient(
       width / 2,
       height / 2,
@@ -313,11 +453,13 @@ export class FallbackMapAdapter {
 
   pointerMove(event) {
     if (!this.dragging || !this.pointerStart || !this.centerStart) return;
-    const dx = event.clientX - this.pointerStart.x;
-    const dy = event.clientY - this.pointerStart.y;
-    if (Math.hypot(dx, dy) > 4) this.dragMoved = true;
-    const east = -dx / this.pixelsPerMeter;
-    const north = dy / this.pixelsPerMeter;
+    if (Math.hypot(event.clientX - this.pointerStart.x, event.clientY - this.pointerStart.y) > 4) this.dragMoved = true;
+    // Déplacement mesuré au sol : exact aussi sur le plan incliné.
+    const from = this.groundPoint(this.pointerStart.x, this.pointerStart.y);
+    const to = this.groundPoint(event.clientX, event.clientY);
+    if (!from || !to) return;
+    const east = -(to.x - from.x) / this.pixelsPerMeter;
+    const north = (to.y - from.y) / this.pixelsPerMeter;
     this.center = latLngFromLocalMeters(this.centerStart, east, north);
   }
 
@@ -328,20 +470,18 @@ export class FallbackMapAdapter {
       this.canvas.releasePointerCapture(event.pointerId);
     } catch {}
     if (!this.dragMoved) {
-      const rect = this.canvas.getBoundingClientRect();
-      this.onClick(this.unproject(event.clientX - rect.left, event.clientY - rect.top));
+      const position = this.screenToLatLng(event.clientX, event.clientY);
+      if (position) this.onClick(position);
     }
   }
 
   wheel(event) {
     event.preventDefault();
-    const rect = this.canvas.getBoundingClientRect();
-    const x = event.clientX - rect.left;
-    const y = event.clientY - rect.top;
-    const before = this.unproject(x, y);
+    const before = this.screenToLatLng(event.clientX, event.clientY);
     const factor = Math.exp(-event.deltaY * 0.0012);
     this.pixelsPerMeter = Math.max(0.38, Math.min(2.8, this.pixelsPerMeter * factor));
-    const after = this.unproject(x, y);
+    const after = this.screenToLatLng(event.clientX, event.clientY);
+    if (!before || !after) return;
     const delta = localMeters(after, before);
     this.center = latLngFromLocalMeters(this.center, delta.x, delta.y);
   }

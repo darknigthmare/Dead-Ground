@@ -79,6 +79,17 @@ const required = [
   "src/assets/sprites/npc-guard.png",
   "src/assets/sprites/npc-medic.png",
   "src/assets/sprites/npc-worker.png",
+  "src/assets/sprites/up-player-back.webp",
+  "src/assets/sprites/up-player-front.webp",
+  "src/assets/sprites/up-walker.webp",
+  "src/assets/sprites/up-runner.webp",
+  "src/assets/sprites/up-brute.webp",
+  "src/assets/sprites/up-screamer.webp",
+  "src/assets/sprites/up-spitter.webp",
+  "src/assets/sprites/up-armored.webp",
+  "src/assets/sprites/up-alpha.webp",
+  "src/assets/visuals/sky-clouds.webp",
+  "src/assets/visuals/sky-skyline.webp",
   "src/assets/visuals/survivor-07.webp",
   "src/assets/visuals/survivor-08.webp",
   "src/assets/visuals/survivor-09.webp",
@@ -231,7 +242,9 @@ const required = [
   "src/maps/fallback-map.js",
   "src/maps/osm-map.js",
   "src/osm.js",
-  "src/decor.js"
+  "src/decor.js",
+  "src/perspective.js",
+  "src/immersive.js"
 ];
 
 for (const relativePath of required) {

@@ -101,6 +101,7 @@ const ui = new GameUI(appRoot, {
   exportSave: () => currentState && exportSave(currentState),
   importSave: (file) => handleImport(file),
   toggleSound: () => toggleSound(),
+  toggleView: () => toggleView(),
   quitToMenu: () => quitToMenu(),
   restart: () => restartGame()
 });
@@ -134,7 +135,8 @@ async function initializeMap({ preserveView = false } = {}) {
     onClick: handleMapClick,
     onStatus: (status) => ui.setMapStatus(status),
     seed: currentState?.seed ?? 1337,
-    reducedMotion: settings.reducedMotion
+    reducedMotion: settings.reducedMotion,
+    immersive: settings.immersiveView === true
   };
 
   if (settings.googleMapsApiKey) {
@@ -371,6 +373,21 @@ function toggleSound() {
   ui.showToast("info", "Audio", settings.soundEnabled ? "Effets sonores activés." : "Effets sonores coupés.");
 }
 
+function toggleView() {
+  if (!mapAdapter?.setImmersive) {
+    ui.showToast("info", "Vue immersive", "Disponible avec OpenStreetMap ou le terrain de secours.");
+    return;
+  }
+  settings.immersiveView = !settings.immersiveView;
+  saveSettings(settings);
+  mapAdapter.setImmersive(settings.immersiveView);
+  if (currentState) {
+    mapAdapter.panTo(currentState.player.pos);
+    ui.renderGame(currentState, settings);
+  }
+  ui.showToast("info", "Caméra", settings.immersiveView ? "Vue immersive : caméra derrière le survivant." : "Vue carte : vue du dessus.");
+}
+
 function markTutorialSeen() {
   settings.tutorialSeen = true;
   saveSettings(settings);
@@ -436,6 +453,8 @@ function installKeyboardControls() {
       engine.useAntidote();
     } else if (key === "v" && !event.repeat) {
       engine.toggleVehicle();
+    } else if (key === "c" && !event.repeat) {
+      toggleView();
     } else if (key === "a" && !event.repeat) {
       engine.toggleAutoFire();
     } else if (key === "r") {

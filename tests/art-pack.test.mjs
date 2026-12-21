@@ -62,7 +62,7 @@ test("les fichiers du pack existent, sont des WebP légers et sont tous mis en c
   const worker = await readFile(path.join(root, "service-worker.js"), "utf8");
   let total = 0;
   for (const assetPath of ART_ASSET_PATHS) {
-    assert.match(assetPath, /^\.\/src\/assets\/(?:props|fx|textures|icons|visuals)\/[\w-]+\.webp$/);
+    assert.match(assetPath, /^\.\/src\/assets\/(?:props|fx|textures|icons|visuals|sprites)\/[\w-]+\.webp$/);
     const buffer = await readFile(path.join(root, assetPath.slice(2)));
     assert.equal(buffer.subarray(0, 4).toString("ascii"), "RIFF", `${assetPath}: RIFF`);
     assert.equal(buffer.subarray(8, 12).toString("ascii"), "WEBP", `${assetPath}: WEBP`);
@@ -72,7 +72,8 @@ test("les fichiers du pack existent, sont des WebP légers et sont tous mis en c
     total += size;
     assert.ok(worker.includes(`"${assetPath}"`), `${assetPath} absent du shell PWA`);
   }
-  assert.ok(total < 3_000_000, `poids total du pack ${total}`);
+  // 2,9 Mo de pack 2D + ~1,1 Mo de figurines et de ciel pour la vue immersive.
+  assert.ok(total < 4_100_000, `poids total du pack ${total}`);
 });
 
 test("les icônes restent décoratives et gardent le glyphe historique en secours", () => {

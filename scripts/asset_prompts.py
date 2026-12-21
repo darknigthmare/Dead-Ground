@@ -320,3 +320,31 @@ TRACKS_11 = {
     "fx-footprints": "A single pair of muddy boot prints side by side on the ground seen from directly above, left and right sole, toes to the top, dark brown mud, game decal.",
     "fx-tyre": "A short straight segment of two parallel muddy tyre tracks seen from directly above, running vertically, dark brown mud tread pattern, game decal.",
 }
+
+# ---------------------------------------------------------------- lot 13 : vue immersive
+
+UPRIGHT = (
+    "Full-body character sprite for a third-person tilted game camera: figure standing upright, seen whole from "
+    "head to feet with the camera slightly above (about 20 degrees), centered with generous empty margin, feet near "
+    "the bottom, legs slightly apart with both feet visible, arms clearly separated from the torso, uniform soft "
+    "light, no cast shadow, no ground, no scenery. " + STYLE + " " + CHROMA
+)
+
+UPRIGHT_13 = {
+    "up-player-back": "Seen from behind (back view): " + ACTORS["player"].replace("muzzle pointing to the top", "carbine held low across the body"),
+    "up-player-front": "Seen from the front: " + ACTORS["player"].replace("muzzle pointing to the top", "carbine held low across the body"),
+    **{f"up-{name}": "Seen from the front, facing the viewer: " + desc for name, desc in ACTORS.items() if name != "player"},
+}
+
+SKY_13 = {
+    "sky-clouds": (
+        "A wide seamless band of soft drifting overcast clouds, painterly, light grey and white clouds only on a pure "
+        "black background, no sun, no ground, no birds, no text. The left and right edges must tile seamlessly."
+    ),
+}
+
+SKYLINE_13 = (
+    "A wide distant horizon silhouette of an abandoned contemporary European suburb seen from far away: low ruined "
+    "houses, bare trees, a water tower, power pylons, a few smoke columns, all as dark muted olive-charcoal silhouettes "
+    "in the bottom third of the image, flat atmospheric haze, nothing in the upper two thirds. " + CHROMA
+)

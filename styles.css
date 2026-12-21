@@ -3093,3 +3093,43 @@ button:disabled {
 @keyframes hurt-pulse {
   50% { filter: brightness(1.35); }
 }
+
+/* Lot 13 : vue immersive (sol incliné, ciel, figurines debout). */
+.map-root {
+  overflow: hidden;
+}
+
+.map-surface.is-tilted {
+  inset: auto;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+
+.map-upright {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.map-upright[hidden] {
+  display: none;
+}
+
+.view-toggle span {
+  color: var(--accent);
+  font-weight: 800;
+  font-size: 0.82rem;
+  letter-spacing: 0.04em;
+}
+
+.view-toggle[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: rgba(60, 82, 44, 0.92);
+}
+
+.game-shell[data-map-provider="google"] .view-toggle {
+  opacity: 0.45;
+}
