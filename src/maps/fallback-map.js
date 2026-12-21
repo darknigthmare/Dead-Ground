@@ -5,7 +5,10 @@ import {
 } from "../geo.js";
 import { stableNoise } from "../rng.js";
 import { artImage, TEXTURE_ART } from "../art.js";
-import { drawImmersiveScene } from "../immersive.js";
+import { drawImmersiveScene, figureFrame, skyColors } from "../immersive.js";
+import { ImmersiveGL, terrainGrid } from "../immersive-gl.js";
+import { buildingMesh } from "../buildings.js";
+import { nightDarkness } from "../renderer.js";
 import { groundMatrixCss, immersiveCamera, screenToGround } from "../perspective.js";
 
 // Taille réelle couverte par une répétition de texture, en mètres.
@@ -69,7 +72,20 @@ export class FallbackMapAdapter {
     this.compass.setAttribute("aria-label", "Orienter la caméra vers le nord");
     this.compass.title = "Caméra vers le nord (Q / E pour tourner)";
     this.compass.innerHTML = '<span class="map-compass-needle" aria-hidden="true"><b>N</b></span>';
-    this.container.replaceChildren(this.canvas, this.upright, this.skyGrip, this.compass);
+    // 3D WebGL (relief réel, bâtiments) entre le ciel et l'avant-plan (pluie, barres de vie).
+    this.glCanvas = document.createElement("canvas");
+    this.glCanvas.className = "map-upright map-gl";
+    this.glCanvas.setAttribute("aria-hidden", "true");
+    this.glCanvas.hidden = true;
+    this.front = document.createElement("canvas");
+    this.front.className = "map-upright";
+    this.front.setAttribute("aria-hidden", "true");
+    this.front.hidden = true;
+    this.frontCtx = this.front.getContext("2d");
+    /** @type {ImmersiveGL | null} */
+    this.gl3d = null;
+    this.glFailed = false;
+    this.container.replaceChildren(this.canvas, this.upright, this.glCanvas, this.front, this.skyGrip, this.compass);
     this.ctx = this.canvas.getContext("2d");
     this.uprightCtx = this.upright.getContext("2d");
     this.compass.addEventListener("click", () => this.resetBearing());
@@ -167,6 +183,11 @@ export class FallbackMapAdapter {
     const camera = this.immersive && this.mode === "game" ? immersiveCamera(width, height) : null;
     this.camera = camera;
     this.upright.hidden = !camera;
+    if (!camera) {
+      this.glCanvas.hidden = true;
+      this.front.hidden = true;
+      this.canvas.classList.remove("is-draped");
+    }
     this.skyGrip.hidden = !camera;
     this.compass.hidden = !camera;
     if (camera) this.skyGrip.style.height = `${Math.max(0, Math.round(camera.farEdgeY))}px`;
@@ -177,10 +198,12 @@ export class FallbackMapAdapter {
       this.height = camera.groundHeight;
       this.dpr = 1;
       this.canvas.style.transform = groundMatrixCss(camera);
-      this.upright.width = Math.round(width * dpr);
-      this.upright.height = Math.round(height * dpr);
-      this.upright.style.width = `${width}px`;
-      this.upright.style.height = `${height}px`;
+      for (const layer of [this.upright, this.front]) {
+        layer.width = Math.round(width * dpr);
+        layer.height = Math.round(height * dpr);
+        layer.style.width = `${width}px`;
+        layer.style.height = `${height}px`;
+      }
       this.uprightDpr = dpr;
     } else {
       this.width = width;
@@ -313,12 +336,120 @@ export class FallbackMapAdapter {
       );
     });
     const dpr = this.uprightDpr || 1;
-    this.uprightCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    drawImmersiveScene(this.uprightCtx, camera, billboards, this.snapshot, {
+    const sceneOptions = {
       reducedMotion: this.reducedMotion,
       animationTimeMs: this.animationTimeMs,
       parallaxX: localMeters(this.origin, this.center).x * this.pixelsPerMeter,
       bearing: this.bearing
+    };
+    const drawn3d = this.renderRelief(billboards, dpr, sceneOptions);
+    this.glCanvas.hidden = !drawn3d;
+    this.front.hidden = !drawn3d;
+    this.canvas.classList.toggle("is-draped", drawn3d);
+    this.uprightCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    drawImmersiveScene(this.uprightCtx, camera, billboards, this.snapshot, { ...sceneOptions, layer: drawn3d ? "sky" : undefined });
+    if (drawn3d) {
+      this.frontCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      drawImmersiveScene(this.frontCtx, camera, billboards, this.snapshot, { ...sceneOptions, layer: "front" });
+    }
+  }
+
+  /** Altitude réelle (m) d'un point, ou null : le terrain de secours est plat. */
+  elevationAt(_position) {
+    return null;
+  }
+
+  /** Bâtiments réels chargés : le terrain de secours n'en a pas. */
+  buildingSet() {
+    return null;
+  }
+
+  /** Version des données d'altitude, pour invalider le maillage du sol. */
+  elevationVersion() {
+    return 0;
+  }
+
+  /**
+   * Relief et bâtiments en WebGL. Renvoie false (la vue CSS inclinée reste
+   * affichée) si WebGL manque ou si le sol dépasse la taille de texture.
+   */
+  renderRelief(billboards, dpr, sceneOptions) {
+    const camera = this.camera;
+    if (this.glFailed || !this.snapshot) return false;
+    if (!this.gl3d) {
+      try {
+        this.gl3d = new ImmersiveGL(this.glCanvas);
+      } catch (error) {
+        console.warn("Relief 3D indisponible, vue inclinée simple.", error);
+        this.glFailed = true;
+        return false;
+      }
+    }
+    if (!this.gl3d.supports(this.canvas.width, this.canvas.height)) return false;
+    const ppm = this.pixelsPerMeter;
+    const playerElevation = this.elevationAt(this.center);
+    const reference = playerElevation ?? 0;
+    // 1:1 : un mètre de dénivelé = un mètre au sol (pixelsPerMeter pixels).
+    const heightAt = (position) => ((this.elevationAt(position) ?? reference) - reference) * ppm;
+    const buildings = this.buildingSet();
+    const state = this.snapshot;
+    const sky = skyColors(state.totalMinutes ?? 0, state.weather?.type ?? "clear");
+    const darkness = nightDarkness(state.totalMinutes ?? 0);
+    // Soleil au sud-ouest, haut : direction vers la lumière (est, nord, haut).
+    const sun = [-0.45, -0.55, 0.7];
+    const scene = this.withGroundView(() => {
+      for (const figure of billboards) figure.h = heightAt(this.unproject(figure.x, figure.y));
+      const lightGround = this.rotateAboutAnchor(sun[0], -sun[1], -this.bearing);
+      const anchor = this.rotateAboutAnchor(0, 0, -this.bearing);
+      const light = { x: lightGround.x - anchor.x, y: lightGround.y - anchor.y, z: sun[2] };
+      let model = new Float32Array(16);
+      if (buildings) {
+        const origin = this.project(buildings.origin);
+        const east = this.project(latLngFromLocalMeters(buildings.origin, 100, 0));
+        const north = this.project(latLngFromLocalMeters(buildings.origin, 0, 100));
+        model = new Float32Array([
+          (east.x - origin.x) / 100, (east.y - origin.y) / 100, 0, 0,
+          (north.x - origin.x) / 100, (north.y - origin.y) / 100, 0, 0,
+          0, 0, ppm, 0,
+          origin.x, origin.y, -reference * ppm, 1
+        ]);
+      }
+      const width = this.width;
+      const height = this.height;
+      return {
+        model,
+        terrainGrid: () => this.withGroundView(() => terrainGrid(width, height, (gx, gy) => heightAt(this.unproject(gx, gy)), light))
+      };
+    });
+    const elevationVersion = this.elevationVersion();
+    try {
+      this.render3d(scene, buildings, reference, billboards, camera, dpr, darkness, sky, sun, state, sceneOptions, elevationVersion);
+    } catch (error) {
+      console.warn("Relief 3D interrompu, vue inclinée simple.", error);
+      this.glFailed = true;
+      return false;
+    }
+    return true;
+  }
+
+  render3d(scene, buildings, reference, billboards, camera, dpr, darkness, sky, sun, state, sceneOptions, elevationVersion) {
+    const ppm = this.pixelsPerMeter;
+    this.gl3d.render({
+      camera,
+      ground: this.canvas,
+      dpr,
+      terrainKey: [this.center.lat, this.center.lng, ppm, this.width, this.height, this.bearing.toFixed(4), elevationVersion].join("|"),
+      terrainGrid: scene.terrainGrid,
+      buildingKey: buildings ? `${buildings.version}|${elevationVersion}` : "none",
+      buildingMesh: () => buildings
+        ? buildingMesh(buildings.list, (x, y) => this.elevationAt(latLngFromLocalMeters(buildings.origin, x, y)) ?? reference)
+        : new Float32Array(0),
+      model: scene.model,
+      light: sun,
+      night: darkness,
+      fog: sky.horizon,
+      figures: billboards,
+      frameOf: (figure) => figureFrame(figure, state, sceneOptions)
     });
   }
 

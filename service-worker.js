@@ -219,7 +219,10 @@ const APP_SHELL = [
   "./src/osm.js",
   "./src/decor.js",
   "./src/perspective.js",
-  "./src/immersive.js"
+  "./src/immersive.js",
+  "./src/immersive-gl.js",
+  "./src/elevation.js",
+  "./src/buildings.js"
 ];
 
 self.addEventListener("install", (event) => {

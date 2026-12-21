@@ -84,3 +84,46 @@ export function groundMatrixCss(camera) {
   ];
   return `matrix3d(${values.map((value) => Number(value.toPrecision(10))).join(",")})`;
 }
+
+/**
+ * Point du sol surélevé de h pixels (relief, toits) → écran. Même caméra que
+ * groundToScreen : h = 0 donne exactement le même point.
+ */
+export function groundToScreen3(camera, gx, gy, h) {
+  const v = gy - camera.anchorY;
+  const cot = camera.cos / camera.sin;
+  const w = 1 - v * camera.k - h * camera.k * cot;
+  if (w <= 0.02) return null;
+  return {
+    x: camera.screenAnchorX + (gx - camera.anchorX) / w,
+    y: camera.screenAnchorY + (v * camera.cos - h * camera.sin) / w,
+    scale: 1 / w
+  };
+}
+
+/** Plage de profondeur WebGL (w de la caméra) : du très proche à l'horizon. */
+export const DEPTH_NEAR_W = 0.2;
+export const DEPTH_FAR_W = 8;
+
+/**
+ * Matrice WebGL (colonne par colonne) : (gx, gy, h, 1) en pixels du sol →
+ * espace de découpe, cohérente avec groundToScreen3. La profondeur suit 1/w.
+ */
+export function cameraClipMatrix(camera) {
+  const { k, cos, sin, anchorX: ax, anchorY: ay, screenAnchorX: sax, screenAnchorY: say, width, height } = camera;
+  const kc = (k * cos) / sin;
+  const w = [0, -k, -kc, 1 + k * ay];
+  const X = [1, -sax * k, -sax * kc, sax * (1 + k * ay) - ax];
+  const Y = [0, cos - say * k, -sin - say * kc, say * (1 + k * ay) - ay * cos];
+  const beta = -2 / (1 / DEPTH_NEAR_W - 1 / DEPTH_FAR_W);
+  const alpha = 1 - beta / DEPTH_FAR_W;
+  const rows = [
+    X.map((value, i) => (2 / width) * value - w[i]),
+    Y.map((value, i) => w[i] - (2 / height) * value),
+    w.map((value, i) => alpha * value + (i === 3 ? beta : 0)),
+    w
+  ];
+  const matrix = new Float32Array(16);
+  for (let col = 0; col < 4; col += 1) for (let row = 0; row < 4; row += 1) matrix[col * 4 + row] = rows[row][col];
+  return matrix;
+}

@@ -113,3 +113,26 @@ test("caméra tournée : projection exacte autour du survivant, aller-retour san
   adapter.rotateBy(-Math.PI / 12);
   assert.ok(Math.abs(adapter.targetBearing + Math.PI / 12) < 1e-12);
 });
+
+import { cameraClipMatrix, groundToScreen3 } from "../src/perspective.js";
+
+test("caméra 3D : h = 0 retombe sur le sol, la hauteur monte à l'écran, la matrice WebGL concorde", () => {
+  const flat = groundToScreen(camera, 900, 1200);
+  const same = groundToScreen3(camera, 900, 1200, 0);
+  assert.ok(Math.abs(flat.x - same.x) < 1e-9 && Math.abs(flat.y - same.y) < 1e-9);
+  const raised = groundToScreen3(camera, camera.anchorX, camera.anchorY, 40);
+  assert.ok(raised.y < camera.screenAnchorY - 20, "un toit est plus haut à l'écran");
+  const m = cameraClipMatrix(camera);
+  for (const [gx, gy, h] of [[camera.anchorX, camera.anchorY, 0], [400, 300, 25], [3000, 1600, 60]]) {
+    const clip = [0, 1, 2, 3].map((row) => m[row] * gx + m[4 + row] * gy + m[8 + row] * h + m[12 + row]);
+    const expected = groundToScreen3(camera, gx, gy, h);
+    const sx = ((clip[0] / clip[3]) + 1) / 2 * camera.width;
+    const sy = (1 - clip[1] / clip[3]) / 2 * camera.height;
+    assert.ok(Math.abs(sx - expected.x) < 0.05 && Math.abs(sy - expected.y) < 0.05, `${gx},${gy},${h}`);
+    const depth = clip[2] / clip[3];
+    assert.ok(depth > -1 && depth < 1);
+  }
+  const near = [0, 1, 2, 3].map((row) => m[row] * 0 + m[4 + row] * camera.groundHeight + m[12 + row]);
+  const far = [0, 1, 2, 3].map((row) => m[4 + row] * 0 + m[12 + row]);
+  assert.ok(near[2] / near[3] < far[2] / far[3], "le proche est devant le lointain");
+});

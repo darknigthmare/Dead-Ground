@@ -10,6 +10,8 @@ import {
   tileZoomForScale,
   worldPixel
 } from "../osm.js";
+import { ElevationSampler } from "../elevation.js";
+import { buildingsNeedRefresh, fetchBuildings } from "../buildings.js";
 
 // Caméra immersive tournée : jusqu'à ~250 tuiles visibles à la fois.
 const MAX_CACHED_TILES = 384;
@@ -52,7 +54,42 @@ export class OsmMapAdapter extends FallbackMapAdapter {
     this.attribution.className = "osm-attribution";
     this.attribution.innerHTML = OSM_ATTRIBUTION_HTML;
     this.container.append(this.attribution);
+    // Vue immersive : relief réel (dalles Terrarium) et bâtiments OSM 1:1,
+    // chargés seulement quand la vue immersive est affichée.
+    this.elevation = new ElevationSampler();
+    /** @type {{ origin: { lat: number, lng: number }, list: any[], version: number } | null} */
+    this.buildings = null;
+    this.buildingsLoading = false;
+    this.buildingsRetryAt = 0;
+    this.buildingsVersion = 0;
     this.onStatus({ provider: "osm", ready: true, label: "OpenStreetMap" });
+  }
+
+  elevationAt(position) {
+    return this.elevation.elevation(position);
+  }
+
+  elevationVersion() {
+    return this.elevation.version;
+  }
+
+  buildingSet() {
+    const center = { ...this.center };
+    if (!this.buildingsLoading && Date.now() >= this.buildingsRetryAt && buildingsNeedRefresh(this.buildings?.origin, center)) {
+      this.buildingsLoading = true;
+      fetchBuildings(center)
+        .then((list) => {
+          if (this.destroyed) return;
+          this.buildingsVersion += 1;
+          this.buildings = { origin: center, list, version: this.buildingsVersion };
+        })
+        .catch((error) => {
+          console.warn("Bâtiments OpenStreetMap indisponibles.", error);
+          this.buildingsRetryAt = Date.now() + 60_000;
+        })
+        .finally(() => { this.buildingsLoading = false; });
+    }
+    return this.buildings;
   }
 
   async geocode(query) {
@@ -121,6 +158,8 @@ export class OsmMapAdapter extends FallbackMapAdapter {
       return record;
     }
     const image = new Image();
+    // CORS : le sol reste lisible par WebGL (texture du relief 3D).
+    image.crossOrigin = "anonymous";
     image.decoding = "async";
     record = { image, graded: null, ready: false, failed: false };
     image.addEventListener("load", () => {

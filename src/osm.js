@@ -185,7 +185,16 @@ export async function geocodeWithNominatim(query, fetchImpl = globalThis.fetch) 
  * @param {{ radius?: number, fetchImpl?: typeof fetch, signal?: AbortSignal }} [options]
  */
 export async function searchOverpassPlaces(center, { radius = 1500, fetchImpl = globalThis.fetch, signal = undefined } = {}) {
-  const body = `data=${encodeURIComponent(buildOverpassQuery(center, radius))}`;
+  return overpassRequest(buildOverpassQuery(center, radius), { fetchImpl, signal });
+}
+
+/**
+ * Requête Overpass QL avec repli sur les miroirs, puis un second tour.
+ * @param {string} query
+ * @param {{ fetchImpl?: typeof fetch, signal?: AbortSignal }} [options]
+ */
+export async function overpassRequest(query, { fetchImpl = globalThis.fetch, signal = undefined } = {}) {
+  const body = `data=${encodeURIComponent(query)}`;
   let lastError = null;
   for (const [pass, url] of [...OVERPASS_URLS, ...OVERPASS_URLS].entries()) {
     if (pass === OVERPASS_URLS.length) await new Promise((resolve) => setTimeout(resolve, 1500));

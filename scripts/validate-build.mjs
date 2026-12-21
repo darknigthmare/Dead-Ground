@@ -244,7 +244,10 @@ const required = [
   "src/osm.js",
   "src/decor.js",
   "src/perspective.js",
-  "src/immersive.js"
+  "src/immersive.js",
+  "src/immersive-gl.js",
+  "src/elevation.js",
+  "src/buildings.js"
 ];
 
 for (const relativePath of required) {

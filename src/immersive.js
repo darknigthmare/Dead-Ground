@@ -1,5 +1,5 @@
 import { artImage, SKY_ART, UPRIGHT_ART, UPRIGHT_CELL, UPRIGHT_CLIPS } from "./art.js";
-import { groundToScreen } from "./perspective.js";
+import { groundToScreen3 } from "./perspective.js";
 import { drawWeatherForeground, nightDarkness } from "./renderer.js";
 
 /** Teintes du ciel (haut, horizon) de jour selon la météo. */
@@ -188,12 +188,32 @@ function idOffset(id) {
   return hash % 1000;
 }
 
-function drawFigures(ctx, camera, figures, state, options) {
+/**
+ * Image d'une figurine pour le rendu WebGL : cadre de l'atlas, miroir,
+ * teinte (blessure, alpha) et luminosité de nuit.
+ */
+export function figureFrame(figure, state, options = {}) {
+  const darkness = nightDarkness(state?.totalMinutes ?? 0);
+  const frame = uprightFrame(figure, options.animationTimeMs ?? 0, idOffset(figure.id), options.reducedMotion);
+  const image = artImage(frame.src);
+  return {
+    image,
+    sx: frame.sx,
+    sy: frame.sy,
+    sw: UPRIGHT_CELL.width,
+    sh: UPRIGHT_CELL.height,
+    flip: figure.front ? Math.sin(figure.heading) > 0.15 : Math.sin(figure.heading) < -0.15,
+    tint: figure.hurt ? [1, 0.2, 0.18, 0.55] : figure.boss ? [1, 0.25, 0.3, 0.18] : [0, 0, 0, 0],
+    bright: figure.player ? 1 - darkness * 0.25 : 1 - darkness * 0.55
+  };
+}
+
+function drawFigures(ctx, camera, figures, state, options, marksOnly = false) {
   const darkness = nightDarkness(state.totalMinutes ?? 0);
   const now = options.animationTimeMs ?? 0;
   const placed = [];
   for (const figure of figures) {
-    const screen = groundToScreen(camera, figure.x, figure.y);
+    const screen = groundToScreen3(camera, figure.x, figure.y, figure.h ?? 0);
     if (!screen || screen.y < camera.farEdgeY - 4 || screen.y > camera.height + 200) continue;
     const height = figure.height * screen.scale;
     if (screen.x < -height || screen.x > camera.width + height) continue;
@@ -205,12 +225,14 @@ function drawFigures(ctx, camera, figures, state, options) {
     // Brume lointaine : les figurines près de l'horizon s'effacent.
     const distanceFade = Math.min(1, Math.max(0, (y - camera.farEdgeY) / (camera.height * 0.12)));
     ctx.globalAlpha = distanceFade;
-    ctx.fillStyle = "rgba(0,0,0,.42)";
-    ctx.beginPath();
-    ctx.ellipse(x, y, width * 0.32, width * 0.32 * camera.cos * 0.5, 0, 0, Math.PI * 2);
-    ctx.fill();
     const frame = uprightFrame(figure, now, idOffset(figure.id), options.reducedMotion);
     const image = artImage(frame.src);
+    if (!marksOnly) {
+      ctx.fillStyle = "rgba(0,0,0,.42)";
+      ctx.beginPath();
+      ctx.ellipse(x, y, width * 0.32, width * 0.32 * camera.cos * 0.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
     if (!image) continue;
     const flip = figure.front ? Math.sin(figure.heading) > 0.15 : Math.sin(figure.heading) < -0.15;
     const lit = figure.player ? 1 - darkness * 0.25 : 1 - darkness * 0.55;
@@ -219,13 +241,15 @@ function drawFigures(ctx, camera, figures, state, options) {
     if (figure.hurt) filters.push("sepia(1) saturate(4) hue-rotate(-40deg)");
     if (figure.boss) filters.push("drop-shadow(0 0 6px rgba(255,34,61,.85))");
     else if (figure.player) filters.push("drop-shadow(0 0 4px rgba(216,255,122,.55))");
-    ctx.filter = filters.length ? filters.join(" ") : "none";
-    ctx.save();
-    ctx.translate(x, y);
-    if (flip) ctx.scale(-1, 1);
-    ctx.drawImage(image, frame.sx, frame.sy, UPRIGHT_CELL.width, UPRIGHT_CELL.height, -width / 2, -height * 0.985, width, height);
-    ctx.restore();
-    ctx.filter = "none";
+    if (!marksOnly) {
+      ctx.filter = filters.length ? filters.join(" ") : "none";
+      ctx.save();
+      ctx.translate(x, y);
+      if (flip) ctx.scale(-1, 1);
+      ctx.drawImage(image, frame.sx, frame.sy, UPRIGHT_CELL.width, UPRIGHT_CELL.height, -width / 2, -height * 0.985, width, height);
+      ctx.restore();
+      ctx.filter = "none";
+    }
     // Yeux luisants des infectés, la nuit, vus de face.
     if (!figure.player && darkness > 0.2) {
       ctx.save();
@@ -260,12 +284,14 @@ function drawFigures(ctx, camera, figures, state, options) {
  * @param {ReturnType<import("./perspective.js").immersiveCamera>} camera
  * @param {Array<any>} figures
  * @param {any} state
- * @param {{ reducedMotion?: boolean, animationTimeMs?: number, parallaxX?: number, bearing?: number }} options
+ * @param {{ reducedMotion?: boolean, animationTimeMs?: number, parallaxX?: number, bearing?: number, layer?: "sky" | "front" }} options
  */
 export function drawImmersiveScene(ctx, camera, figures, state, options = {}) {
   ctx.clearRect(0, 0, camera.width, camera.height);
   if (!state) return;
-  drawSky(ctx, camera, state, options);
-  drawFigures(ctx, camera, figures, state, options);
+  // Avec WebGL : le ciel passe sous la 3D, les marques et la météo au-dessus.
+  if (options.layer !== "front") drawSky(ctx, camera, state, options);
+  if (options.layer === "sky") return;
+  drawFigures(ctx, camera, figures, state, options, options.layer === "front");
   drawWeatherForeground(ctx, state, { width: camera.width, height: camera.height });
 }

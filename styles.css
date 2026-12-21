@@ -3198,3 +3198,8 @@ button:disabled {
   font-size: 0.58rem;
   line-height: 1;
 }
+
+/* Lot 15 : relief réel et bâtiments 3D (WebGL). Le sol 2D reste cliquable. */
+.map-surface.is-tilted.is-draped {
+  opacity: 0;
+}
