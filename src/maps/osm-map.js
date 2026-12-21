@@ -6,12 +6,13 @@ import {
   OSM_TILE_SIZE,
   OSM_TILE_URL,
   searchOverpassPlaces,
+  snapToGrid,
   tileUrl,
   tileZoomForScale,
   worldPixel
 } from "../osm.js";
 import { ElevationSampler } from "../elevation.js";
-import { buildingsNeedRefresh, fetchBuildings } from "../buildings.js";
+import { BUILDING_RADIUS, buildingsNeedRefresh, fetchBuildings } from "../buildings.js";
 import { fetchGround, roadGroups } from "../ground.js";
 import { artImage, TEXTURE_ART, TREE_ART } from "../art.js";
 import { localMeters } from "../geo.js";
@@ -95,7 +96,8 @@ export class OsmMapAdapter extends FallbackMapAdapter {
   }
 
   buildingSet() {
-    const center = { ...this.center };
+    // Centre arrondi à 100 m : même requête, donc même réponse en cache, pour tout le quartier.
+    const center = snapToGrid(this.center);
     if (!this.buildingsLoading && Date.now() >= this.buildingsRetryAt && buildingsNeedRefresh(this.buildings?.origin, center)) {
       this.buildingsLoading = true;
       fetchBuildings(center)
@@ -115,7 +117,7 @@ export class OsmMapAdapter extends FallbackMapAdapter {
 
   /** Sol réel autour du survivant (chargé à la demande, comme les bâtiments). */
   groundSet() {
-    const center = { ...this.center };
+    const center = snapToGrid(this.center);
     if (!this.groundLoading && Date.now() >= this.groundRetryAt && buildingsNeedRefresh(this.ground?.origin, center)) {
       this.groundLoading = true;
       fetchGround(center)
@@ -187,6 +189,14 @@ export class OsmMapAdapter extends FallbackMapAdapter {
       ctx.fillStyle = style;
       ctx.fill(path);
     };
+    // Fond urbain sous toute la zone chargée : là où OSM ne décrit aucune surface
+    // (cours, places sans contour), plus de tuile ni de nom de rue géant au sol.
+    ctx.fillStyle = this.meterPattern(ctx, "paving") ?? "#6f6e68";
+    ctx.beginPath();
+    ctx.arc(0, 0, BUILDING_RADIUS * 0.96, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "rgba(40, 38, 32, .28)";
+    ctx.fill();
     fill("water", this.meterPattern(ctx, "water") ?? "#1d2b2c");
     fill("grass", this.meterPattern(ctx, "grass") ?? "#4a5a33");
     fill("pitch", AREA_COLORS.pitch);

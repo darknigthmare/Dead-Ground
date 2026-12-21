@@ -189,12 +189,75 @@ export async function searchOverpassPlaces(center, { radius = 1500, fetchImpl = 
   return overpassRequest(buildOverpassQuery(center, radius), { fetchImpl, signal });
 }
 
+// Réponses Overpass gardées sur l'appareil (Cache API, hors cache de l'application) :
+// un retour au même endroit ne dépend plus d'Overpass, souvent saturé.
+export const OVERPASS_CACHE_NAME = "osm-overpass-v1";
+export const OVERPASS_CACHE_FRESH_MS = 7 * 24 * 3600_000;
+export const OVERPASS_CACHE_KEEP_MS = 30 * 24 * 3600_000;
+export const OVERPASS_CACHE_MAX_ENTRIES = 16;
+
+/** Clé de cache d'une requête (URL fictive, jamais appelée). */
+export function overpassCacheKey(query) {
+  return `https://overpass.cache.invalid/${hashString(query).toString(36)}-${String(query).length}`;
+}
+
 /**
- * Requête Overpass QL avec repli sur les miroirs, puis un second tour.
- * @param {string} query
- * @param {{ fetchImpl?: typeof fetch, signal?: AbortSignal }} [options]
+ * Centre arrondi à une grille (100 m par défaut) : les requêtes d'un même
+ * quartier sont identiques et retrouvent leur réponse en cache.
+ * @param {{ lat: number, lng: number }} center
  */
-export async function overpassRequest(query, { fetchImpl = globalThis.fetch, signal = undefined } = {}) {
+export function snapToGrid(center, meters = 100) {
+  const latStep = meters / 111_320;
+  const lat = Math.round(center.lat / latStep) * latStep;
+  // Pas en longitude tiré de la latitude arrondie : la grille ne dépend que de la case.
+  const lngStep = meters / (111_320 * Math.max(0.01, Math.cos((lat * Math.PI) / 180)));
+  return { lat: Number(lat.toFixed(6)), lng: Number((Math.round(center.lng / lngStep) * lngStep).toFixed(6)) };
+}
+
+async function openOverpassCache(cacheStorage) {
+  try {
+    return cacheStorage ? await cacheStorage.open(OVERPASS_CACHE_NAME) : null;
+  } catch {
+    return null;
+  }
+}
+
+async function readCached(store, key, now) {
+  try {
+    const response = store ? await store.match(key) : null;
+    if (!response) return null;
+    const age = now - Number(response.headers.get("x-cached-at") || 0);
+    return { age, data: await response.json() };
+  } catch {
+    return null;
+  }
+}
+
+async function writeCached(store, key, data, now) {
+  if (!store) return;
+  try {
+    await store.put(key, new Response(JSON.stringify(data), {
+      headers: { "Content-Type": "application/json", "x-cached-at": String(now) }
+    }));
+    const keys = await store.keys();
+    for (const old of keys.slice(0, Math.max(0, keys.length - OVERPASS_CACHE_MAX_ENTRIES))) await store.delete(old);
+  } catch {
+    // Quota plein ou cache indisponible : le jeu continue sans.
+  }
+}
+
+/**
+ * Requête Overpass QL : réponse récente en cache d'abord (7 jours), sinon
+ * l'instance principale puis les miroirs, deux tours ; si tout échoue, une
+ * réponse plus ancienne (30 jours au plus) vaut mieux que rien.
+ * @param {string} query
+ * @param {{ fetchImpl?: typeof fetch, signal?: AbortSignal, cacheStorage?: CacheStorage | null, now?: () => number }} [options]
+ */
+export async function overpassRequest(query, { fetchImpl = globalThis.fetch, signal = undefined, cacheStorage = globalThis.caches, now = Date.now } = {}) {
+  const key = overpassCacheKey(query);
+  const store = await openOverpassCache(cacheStorage);
+  const cached = await readCached(store, key, now());
+  if (cached && cached.age >= 0 && cached.age < OVERPASS_CACHE_FRESH_MS) return cached.data;
   const body = `data=${encodeURIComponent(query)}`;
   let lastError = null;
   for (const [pass, url] of [...OVERPASS_URLS, ...OVERPASS_URLS].entries()) {
@@ -207,12 +270,15 @@ export async function overpassRequest(query, { fetchImpl = globalThis.fetch, sig
         signal
       });
       if (!response.ok) throw new Error(`Overpass a répondu ${response.status}.`);
-      return await response.json();
+      const data = await response.json();
+      await writeCached(store, key, data, now());
+      return data;
     } catch (error) {
       if (signal?.aborted) throw error;
       lastError = error;
     }
   }
+  if (cached && cached.age < OVERPASS_CACHE_KEEP_MS) return cached.data;
   throw new Error(`Overpass indisponible (${lastError?.message ?? "aucune réponse"}).`);
 }
 
