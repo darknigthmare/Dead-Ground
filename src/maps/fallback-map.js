@@ -9,7 +9,7 @@ import { artImage, TEXTURE_ART, TREE_ART } from "../art.js";
 import { drawImmersiveScene, figureFrame, PIN_POLE_METERS } from "../immersive.js";
 import { ImmersiveGL, terrainGrid } from "../immersive-gl.js";
 import { atmosphereTarget, blendAtmosphere, fogColor, lightRig, skyOvercast } from "../atmosphere.js";
-import { buildingMesh } from "../buildings.js";
+import { buildingMesh, lodBuildings } from "../buildings.js";
 import { baseKey, baseParts, decorParts, outpostParts, vehicleKey, vehicleParts } from "../base3d.js";
 import { decorInDisk, decorZones } from "../decor.js";
 import { nightDarkness } from "../renderer.js";
@@ -664,6 +664,7 @@ export class FallbackMapAdapter {
     const cx = Math.round(local.x / 40) * 40;
     const cy = Math.round(local.y / 40) * 40;
     return {
+      playerModel: [local.x, local.y],
       shadowCenter: [cx, cy, reference],
       shadowKey: `${sun.map((value) => Math.round(value * 300)).join(",")}|${cx},${cy}|${Math.round(reference)}`
     };
@@ -681,6 +682,7 @@ export class FallbackMapAdapter {
 
   render3d(scene, buildings, meshOrigin, reference, billboards, camera, dpr, darkness, sun, state, sceneOptions, elevationVersion, atmosphere, rig) {
     const ppm = this.pixelsPerMeter;
+    const groundAt = (x, y) => this.elevationAt(latLngFromLocalMeters(meshOrigin, x, y)) ?? reference;
     const overcast = skyOvercast(atmosphere);
     const time = sceneOptions.reducedMotion ? 0 : (sceneOptions.animationTimeMs ?? 0) / 1000;
     // Vent d'ouest-sud-ouest ; la dérive est accélérée pour rester visible.
@@ -695,16 +697,26 @@ export class FallbackMapAdapter {
       dpr,
       terrainKey: [this.center.lat, this.center.lng, ppm, this.width, this.height, this.bearing.toFixed(4), elevationVersion].join("|"),
       terrainGrid: scene.terrainGrid,
-      buildingKey: `${buildings?.version ?? 0}|${meshOrigin.lat},${meshOrigin.lng}|${baseKey(state.base)}|${state.seed ?? 0},${state.pois.length}|${state.pois.filter((poi) => poi.outpost).map((poi) => poi.id).join(",")}|${elevationVersion}`,
-      buildingMesh: () => buildingMesh(
-        [
-          ...(buildings?.list ?? []),
-          ...baseParts(state.base, meshOrigin),
-          ...outpostParts(state.pois, meshOrigin),
-          ...decorParts(this.streetDecor(state, meshOrigin, DECOR_MESH_RADIUS), buildings?.list)
-        ],
-        (x, y) => this.elevationAt(latLngFromLocalMeters(meshOrigin, x, y)) ?? reference
-      ),
+      // Une tuile de bâtiments = un morceau (détail allégé au loin) ; base, avant-postes et décor = un morceau toujours dessiné.
+      chunks: [
+        ...(buildings?.tiles ?? []).map((tile) => ({
+          key: `tile|${tile.key}|${tile.version}|${meshOrigin.lat},${meshOrigin.lng}|${elevationVersion}`,
+          mesh: () => buildingMesh(tile.list, groundAt),
+          lod: () => buildingMesh(lodBuildings(tile.list), groundAt)
+        })),
+        {
+          key: `local|${buildings?.version ?? 0}|${meshOrigin.lat},${meshOrigin.lng}|${baseKey(state.base)}|${state.seed ?? 0},${state.pois.length}|${state.pois.filter((poi) => poi.outpost).map((poi) => poi.id).join(",")}|${elevationVersion}`,
+          always: true,
+          mesh: () => buildingMesh(
+            [
+              ...baseParts(state.base, meshOrigin),
+              ...outpostParts(state.pois, meshOrigin),
+              ...decorParts(this.streetDecor(state, meshOrigin, DECOR_MESH_RADIUS), buildings?.list)
+            ],
+            groundAt
+          )
+        }
+      ],
       vehicleKey: `${vehicleKey(state)}|${meshOrigin.lat},${meshOrigin.lng}|${elevationVersion}`,
       vehicleMesh: () => buildingMesh(
         vehicleParts(state, meshOrigin),

@@ -589,6 +589,70 @@ export function shadowMatrix(sun, center, radius, depth) {
   return matrix;
 }
 
+/** Produit de deux matrices 4×4 (colonnes). */
+export function mul4(a, b) {
+  const out = new Float32Array(16);
+  for (let col = 0; col < 4; col += 1) {
+    for (let row = 0; row < 4; row += 1) {
+      let sum = 0;
+      for (let k = 0; k < 4; k += 1) sum += a[k * 4 + row] * b[col * 4 + k];
+      out[col * 4 + row] = sum;
+    }
+  }
+  return out;
+}
+
+/** Bornes [minX, minY, minZ, maxX, maxY, maxZ] d'un maillage (9 flottants par sommet). */
+export function meshBounds(mesh) {
+  const bounds = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity];
+  for (let index = 0; index + 2 < mesh.length; index += 9) {
+    for (let axis = 0; axis < 3; axis += 1) {
+      const value = mesh[index + axis];
+      if (value < bounds[axis]) bounds[axis] = value;
+      if (value > bounds[axis + 3]) bounds[axis + 3] = value;
+    }
+  }
+  return bounds;
+}
+
+/**
+ * Une boîte est-elle (au moins en partie) dans le volume de vue ? Faux seulement
+ * si ses 8 coins sont tous du même côté d'un des plans de découpe.
+ * @param {Float32Array} m matrice vers l'espace de découpe
+ * @param {number[]} b bornes (meshBounds)
+ */
+export function chunkVisible(m, b) {
+  if (!(b[0] <= b[3])) return false;
+  let outside = 0b111111;
+  for (let corner = 0; corner < 8; corner += 1) {
+    const x = corner & 1 ? b[3] : b[0];
+    const y = corner & 2 ? b[4] : b[1];
+    const z = corner & 4 ? b[5] : b[2];
+    const cx = m[0] * x + m[4] * y + m[8] * z + m[12];
+    const cy = m[1] * x + m[5] * y + m[9] * z + m[13];
+    const cz = m[2] * x + m[6] * y + m[10] * z + m[14];
+    const cw = m[3] * x + m[7] * y + m[11] * z + m[15];
+    let flags = 0;
+    if (cx < -cw) flags |= 1;
+    if (cx > cw) flags |= 2;
+    if (cy < -cw) flags |= 4;
+    if (cy > cw) flags |= 8;
+    if (cz < -cw) flags |= 16;
+    if (cz > cw) flags |= 32;
+    outside &= flags;
+    if (!outside) return true;
+  }
+  return false;
+}
+
+/** Distance horizontale (m) d'un point aux bornes d'un morceau. */
+export function boundsDistance(b, point) {
+  return Math.hypot(Math.max(b[0] - point[0], 0, point[0] - b[3]), Math.max(b[1] - point[1], 0, point[1] - b[4]));
+}
+
+/** Au-delà de cette distance (m), une tuile de bâtiments passe en version allégée. */
+export const LOD_DISTANCE = 350;
+
 /** Côté de la carte d'ombre (texels) et rayon couvert (m) autour du survivant. */
 export const SHADOW_SIZE = 2048;
 export const SHADOW_RADIUS = 260;
@@ -693,9 +757,11 @@ export class ImmersiveGL {
     this.terrainBuffer = gl.createBuffer();
     this.terrainCount = 0;
     this.terrainKey = "";
-    this.buildingBuffer = gl.createBuffer();
-    this.buildingCount = 0;
-    this.buildingKey = "";
+    /** Morceaux de volumes (une tuile de bâtiments, ou la base et le décor) : tampon, bornes, détail lointain. */
+    /** @type {Map<string, { buffer: WebGLBuffer, count: number, bounds: number[], always: boolean, lod?: () => Float32Array, lodBuffer: WebGLBuffer | null, lodCount: number }>} */
+    this.chunks = new Map();
+    this.chunkVersion = 0;
+    this.stats = { chunks: 0, drawn: 0, lod: 0 };
     this.vehicleBuffer = gl.createBuffer();
     this.vehicleCount = 0;
     this.vehicleKey = "none";
@@ -754,7 +820,8 @@ export class ImmersiveGL {
    * @param {{
    *   camera: any, ground: HTMLCanvasElement, dpr: number,
    *   terrainKey: string, terrainGrid: () => Float32Array,
-   *   buildingKey: string, buildingMesh: () => Float32Array, model: Float32Array,
+   *   chunks?: { key: string, mesh: () => Float32Array, lod?: () => Float32Array, always?: boolean }[],
+   *   playerModel?: number[], model: Float32Array,
  *   vehicleKey?: string, vehicleMesh?: () => Float32Array,
    *   light: number[], night: number, fog: string | number[], figures: any[],
    *   atmosphere?: any, rig?: { ambient: number[], sun: number[], dir: number[] }, overcast?: number,
@@ -792,13 +859,7 @@ export class ImmersiveGL {
     gl.enable(gl.DEPTH_TEST);
 
     // Maillages des volumes (bâtiments OSM, base, décor) puis carte d'ombre.
-    if (this.buildingKey !== scene.buildingKey) {
-      const mesh = scene.buildingMesh();
-      gl.bindBuffer(gl.ARRAY_BUFFER, this.buildingBuffer);
-      gl.bufferData(gl.ARRAY_BUFFER, mesh, gl.STATIC_DRAW);
-      this.buildingCount = mesh.length / 9;
-      this.buildingKey = scene.buildingKey;
-    }
+    this.syncChunks(scene.chunks ?? []);
     // Fourgon : petit maillage refait seulement quand il bouge.
     if (this.vehicleKey !== (scene.vehicleKey ?? "none")) {
       const mesh = scene.vehicleMesh?.() ?? new Float32Array(0);
@@ -850,7 +911,8 @@ export class ImmersiveGL {
     gl.drawArrays(gl.TRIANGLES, 0, this.terrainCount);
     this.unbind(this.terrain);
 
-    for (const { buffer, count } of [{ buffer: this.buildingBuffer, count: this.buildingCount }, { buffer: this.vehicleBuffer, count: this.vehicleCount }]) {
+    const visible = this.visibleChunks(mul4(cam, scene.model), scene.playerModel, true);
+    for (const { buffer, count } of [...visible, { buffer: this.vehicleBuffer, count: this.vehicleCount }]) {
       if (count <= 0) continue;
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
@@ -872,6 +934,63 @@ export class ImmersiveGL {
 
     this.renderFigures(scene, cam);
     gl.depthMask(true);
+  }
+
+  /**
+   * Met les morceaux de volumes à jour : ceux qui ne sont plus demandés sont
+   * libérés, les nouveaux envoyés au GPU (deux tuiles par image au plus, pour
+   * ne pas saccader pendant le streaming ; la base et le décor sans attendre).
+   */
+  syncChunks(specs) {
+    const gl = this.gl;
+    const wanted = new Set(specs.map((spec) => spec.key));
+    for (const [key, chunk] of this.chunks) {
+      if (wanted.has(key)) continue;
+      gl.deleteBuffer(chunk.buffer);
+      if (chunk.lodBuffer) gl.deleteBuffer(chunk.lodBuffer);
+      this.chunks.delete(key);
+      this.chunkVersion += 1;
+    }
+    let uploads = 0;
+    for (const spec of specs) {
+      if (this.chunks.has(spec.key) || (!spec.always && uploads >= 2)) continue;
+      const mesh = spec.mesh();
+      const buffer = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+      gl.bufferData(gl.ARRAY_BUFFER, mesh, gl.STATIC_DRAW);
+      this.chunks.set(spec.key, { buffer, count: mesh.length / 9, bounds: meshBounds(mesh), always: Boolean(spec.always), lod: spec.lod, lodBuffer: null, lodCount: 0 });
+      if (!spec.always) uploads += 1;
+      this.chunkVersion += 1;
+    }
+  }
+
+  /**
+   * Morceaux à dessiner pour une matrice (caméra ou soleil) : hors du champ,
+   * ils sont ignorés ; au-delà de LOD_DISTANCE, leur version allégée sert.
+   * @param {Float32Array} matrix repère des volumes → espace de découpe
+   * @param {number[] | undefined} player survivant (repère des volumes)
+   */
+  visibleChunks(matrix, player, count) {
+    const gl = this.gl;
+    const list = [];
+    let lod = 0;
+    for (const chunk of this.chunks.values()) {
+      if (!chunk.always && !chunkVisible(matrix, chunk.bounds)) continue;
+      const far = player && !chunk.always && chunk.lod && boundsDistance(chunk.bounds, player) > LOD_DISTANCE;
+      if (far) {
+        if (!chunk.lodBuffer) {
+          const mesh = chunk.lod();
+          chunk.lodBuffer = gl.createBuffer();
+          gl.bindBuffer(gl.ARRAY_BUFFER, chunk.lodBuffer);
+          gl.bufferData(gl.ARRAY_BUFFER, mesh, gl.STATIC_DRAW);
+          chunk.lodCount = mesh.length / 9;
+        }
+        list.push({ buffer: chunk.lodBuffer, count: chunk.lodCount });
+        lod += 1;
+      } else list.push({ buffer: chunk.buffer, count: chunk.count });
+    }
+    if (count) this.stats = { chunks: this.chunks.size, drawn: list.length, lod };
+    return list;
   }
 
   /** Éclairage (ciel, soleil, ombre des nuages) commun au sol et aux volumes. */
@@ -908,7 +1027,7 @@ export class ImmersiveGL {
   renderShadows(scene, width, height) {
     const gl = this.gl;
     if (!this.shadowReady || !scene.shadowKey || !scene.shadowCenter) return;
-    const key = `${scene.shadowKey}|${this.buildingKey}|${this.vehicleKey}`;
+    const key = `${scene.shadowKey}|${this.chunkVersion}|${this.vehicleKey}`;
     if (key === this.shadowKey) return;
     this.shadowKey = key;
     this.lightMatrix = shadowMatrix(scene.light, scene.shadowCenter, SHADOW_RADIUS, SHADOW_RADIUS * 1.5);
@@ -921,7 +1040,7 @@ export class ImmersiveGL {
     gl.disable(gl.BLEND);
     gl.useProgram(this.depth.program);
     gl.uniformMatrix4fv(this.depth.uniforms.uLightMat, false, this.lightMatrix);
-    for (const { buffer, count } of [{ buffer: this.buildingBuffer, count: this.buildingCount }, { buffer: this.vehicleBuffer, count: this.vehicleCount }]) {
+    for (const { buffer, count } of [...this.visibleChunks(this.lightMatrix, scene.playerModel, false), { buffer: this.vehicleBuffer, count: this.vehicleCount }]) {
       if (count <= 0) continue;
       gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
       this.bindAttributes(this.depth, [["aPos", 3], ["aNormal", 3], ["aFacade", 2], ["aTone", 1]], 9);

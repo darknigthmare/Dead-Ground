@@ -53,6 +53,12 @@ export function buildBuildingsQuery(center, radius = BUILDING_RADIUS) {
   return `[out:json][timeout:25];way["building"]${around};out tags geom ${MAX_BUILDINGS * 2};`;
 }
 
+/** Requête Overpass d'une tuile (sud, ouest, nord, est), géométrie incluse. */
+export function buildTileQuery(bounds) {
+  const box = [bounds.south, bounds.west, bounds.north, bounds.east].map((value) => value.toFixed(6)).join(",");
+  return `[out:json][timeout:25];way["building"](${box});out tags geom ${MAX_BUILDINGS * 2};`;
+}
+
 /** Aire signée d'un polygone (positive dans le sens trigonométrique). */
 export function signedArea(points) {
   let area = 0;
@@ -183,6 +189,50 @@ export function buildingMesh(buildings, groundAt) {
 export async function fetchBuildings(center, options = {}) {
   const response = await overpassRequest(buildBuildingsQuery(center), options);
   return parseBuildings(response, center);
+}
+
+/**
+ * Charge les bâtiments d'une tuile, en mètres autour de son centre.
+ * @param {{ south: number, west: number, north: number, east: number, center: { lat: number, lng: number } }} bounds
+ * @param {{ fetchImpl?: typeof fetch, signal?: AbortSignal }} [options]
+ */
+export async function fetchBuildingTile(bounds, options = {}) {
+  const response = await overpassRequest(buildTileQuery(bounds), options);
+  return parseBuildings(response, bounds.center, { maxCount: MAX_BUILDINGS * 2 });
+}
+
+/**
+ * Emprise allégée : on retire les sommets presque alignés (moins de `degrees`
+ * de virage), fréquents dans les tracés OSM. L'aire reste proche.
+ * @param {{ x: number, y: number }[]} ring
+ */
+export function simplifyFootprint(ring, degrees = 14) {
+  if (ring.length <= 4) return ring;
+  const limit = Math.sin((degrees * Math.PI) / 180);
+  const kept = ring.filter((point, index) => {
+    const prev = ring[(index + ring.length - 1) % ring.length];
+    const next = ring[(index + 1) % ring.length];
+    const ax = point.x - prev.x;
+    const ay = point.y - prev.y;
+    const bx = next.x - point.x;
+    const by = next.y - point.y;
+    const la = Math.hypot(ax, ay);
+    const lb = Math.hypot(bx, by);
+    if (la < 0.01 || lb < 0.01) return false;
+    return Math.abs(ax * by - ay * bx) / (la * lb) >= limit;
+  });
+  return kept.length >= 3 ? kept : ring;
+}
+
+/**
+ * Niveau de détail lointain : petits bâtiments bas retirés (invisibles à
+ * plusieurs centaines de mètres), emprises allégées pour les autres.
+ * @param {Array<any>} buildings
+ */
+export function lodBuildings(buildings, { minArea = 140, keepHeight = 12 } = {}) {
+  return buildings
+    .filter((building) => building.height >= keepHeight || Math.abs(signedArea(building.footprint)) >= minArea)
+    .map((building) => ({ ...building, footprint: simplifyFootprint(building.footprint) }));
 }
 
 /** Faut-il recharger les bâtiments (le joueur s'est éloigné de la zone chargée) ? */

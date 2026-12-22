@@ -194,7 +194,7 @@ export async function searchOverpassPlaces(center, { radius = 1500, fetchImpl = 
 export const OVERPASS_CACHE_NAME = "osm-overpass-v1";
 export const OVERPASS_CACHE_FRESH_MS = 7 * 24 * 3600_000;
 export const OVERPASS_CACHE_KEEP_MS = 30 * 24 * 3600_000;
-export const OVERPASS_CACHE_MAX_ENTRIES = 16;
+export const OVERPASS_CACHE_MAX_ENTRIES = 64;
 
 /** Clé de cache d'une requête (URL fictive, jamais appelée). */
 export function overpassCacheKey(query) {

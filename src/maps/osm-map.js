@@ -12,10 +12,11 @@ import {
   worldPixel
 } from "../osm.js";
 import { ElevationSampler } from "../elevation.js";
-import { BUILDING_RADIUS, buildingsNeedRefresh, fetchBuildings } from "../buildings.js";
+import { BUILDING_RADIUS, buildingsNeedRefresh, fetchBuildingTile, MAX_BUILDINGS } from "../buildings.js";
+import { lookAhead, placeTile, streamingTiles } from "../streaming.js";
 import { fetchGround, roadGroups } from "../ground.js";
 import { artImage, TEXTURE_ART, TREE_ART } from "../art.js";
-import { localMeters } from "../geo.js";
+import { distanceMeters, localMeters } from "../geo.js";
 
 /** Taille réelle (m) d'une répétition de texture du sol vectoriel. */
 const GROUND_TEXTURE_METERS = Object.freeze({ asphalt: 9, paving: 6, grass: 10, water: 24, ground: 14 });
@@ -68,8 +69,14 @@ export class OsmMapAdapter extends FallbackMapAdapter {
     // Vue immersive : relief réel (dalles Terrarium) et bâtiments OSM 1:1,
     // chargés seulement quand la vue immersive est affichée.
     this.elevation = new ElevationSampler();
-    /** @type {{ origin: { lat: number, lng: number }, list: any[], version: number } | null} */
+    /** @type {{ origin: { lat: number, lng: number }, list: any[], tiles: any[], version: number } | null} */
     this.buildings = null;
+    /** Tuiles de bâtiments chargées (mètres autour du centre de chaque tuile). */
+    /** @type {Map<string, { key: string, list: any[], bounds: any, version: number }>} */
+    this.buildingTiles = new Map();
+    this.buildingOrigin = null;
+    this.buildingsDirty = false;
+    this.motion = null;
     this.buildingsLoading = false;
     this.buildingsRetryAt = 0;
     this.buildingsVersion = 0;
@@ -95,22 +102,54 @@ export class OsmMapAdapter extends FallbackMapAdapter {
     return this.elevation.version;
   }
 
+  /**
+   * Bâtiments en streaming : tuiles chargées une à une, la plus urgente
+   * d'abord (proche, puis devant le survivant), lointaines oubliées.
+   */
   buildingSet() {
-    // Centre arrondi à 100 m : même requête, donc même réponse en cache, pour tout le quartier.
-    const center = snapToGrid(this.center);
-    if (!this.buildingsLoading && Date.now() >= this.buildingsRetryAt && buildingsNeedRefresh(this.buildings?.origin, center)) {
-      this.buildingsLoading = true;
-      fetchBuildings(center)
-        .then((list) => {
-          if (this.destroyed) return;
-          this.buildingsVersion += 1;
-          this.buildings = { origin: center, list, version: this.buildingsVersion };
-        })
-        .catch((error) => {
-          console.warn("Bâtiments OpenStreetMap indisponibles.", error);
-          this.buildingsRetryAt = Date.now() + 60_000;
-        })
-        .finally(() => { this.buildingsLoading = false; });
+    const center = this.center;
+    const now = Date.now();
+    // Direction de marche mesurée toutes les 3 s pour anticiper les tuiles suivantes.
+    if (!this.motion || now - this.motion.at > 3000) {
+      this.motion = { at: now, pos: center, ahead: lookAhead(this.motion?.pos ?? null, center) };
+    }
+    // Origine commune des maillages, gardée tant que le survivant reste dans le quartier.
+    if (!this.buildingOrigin || distanceMeters(this.buildingOrigin, center) > BUILDING_RADIUS * 1.6) {
+      this.buildingOrigin = snapToGrid(center);
+      this.buildingsDirty = true;
+    }
+    const wanted = streamingTiles(center, BUILDING_RADIUS, this.motion.ahead);
+    if (!this.buildingsLoading && now >= this.buildingsRetryAt) {
+      const next = wanted.find((tile) => !this.buildingTiles.has(tile.key));
+      if (next) {
+        this.buildingsLoading = true;
+        fetchBuildingTile(next.bounds)
+          .then((list) => {
+            if (this.destroyed) return;
+            this.buildingsVersion += 1;
+            this.buildingTiles.set(next.key, { key: next.key, list, bounds: next.bounds, version: this.buildingsVersion });
+            this.buildingsDirty = true;
+          })
+          .catch((error) => {
+            console.warn("Bâtiments OpenStreetMap indisponibles.", error);
+            this.buildingsRetryAt = Date.now() + 60_000;
+          })
+          .finally(() => { this.buildingsLoading = false; });
+      }
+    }
+    if (this.buildingsDirty) {
+      this.buildingsDirty = false;
+      // Les tuiles trop lointaines sont oubliées (mémoire bornée).
+      for (const [key, tile] of this.buildingTiles) {
+        if (distanceMeters(tile.bounds.center, center) > BUILDING_RADIUS * 2.2) this.buildingTiles.delete(key);
+      }
+      const origin = this.buildingOrigin;
+      const tiles = [...this.buildingTiles.values()].map((tile) => ({ key: tile.key, version: tile.version, list: placeTile(tile.list, tile.bounds, origin) }));
+      const list = tiles.flatMap((tile) => tile.list);
+      for (const building of list) building.distance = Math.hypot(building.center.x, building.center.y);
+      list.sort((a, b) => a.distance - b.distance);
+      this.buildingsVersion += 1;
+      this.buildings = list.length ? { origin, list: list.slice(0, MAX_BUILDINGS * 3), tiles, version: this.buildingsVersion } : null;
     }
     return this.buildings;
   }
