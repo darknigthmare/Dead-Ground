@@ -658,6 +658,17 @@ export class FallbackMapAdapter {
     };
   }
 
+  /** Zone et clé de la carte d'ombre : refaite quand le soleil bouge ou que le survivant s'éloigne. */
+  shadowFrame(meshOrigin, reference, sun) {
+    const local = localMeters(meshOrigin, this.center);
+    const cx = Math.round(local.x / 40) * 40;
+    const cy = Math.round(local.y / 40) * 40;
+    return {
+      shadowCenter: [cx, cy, reference],
+      shadowKey: `${sun.map((value) => Math.round(value * 300)).join(",")}|${cx},${cy}|${Math.round(reference)}`
+    };
+  }
+
   /** Survivant à l'écran, en pixels du tampon WebGL : centre et rayon de découpe des murs. */
   playerDisc(billboards, camera, dpr) {
     const player = billboards.find((figure) => figure.player);
@@ -715,6 +726,8 @@ export class FallbackMapAdapter {
       flash,
       stars: Math.max(0, (darkness - 0.3) / 0.7) * (1 - overcast),
       daylight,
+      // Carte d'ombre centrée sur le survivant (repère des volumes, pas de 40 m).
+      ...this.shadowFrame(meshOrigin, reference, sun),
       figures: [...billboards, ...scene.decor],
       detail: this.drawDetail(),
       pixelsPerMeter: ppm,

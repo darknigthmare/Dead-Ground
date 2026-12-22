@@ -200,6 +200,55 @@ void main() {
   gl_FragColor = sum;
 }`;
 
+/**
+ * Ombres portées : carte de profondeur des volumes vue du soleil (projection
+ * orthographique dans le repère des volumes, en mètres), profondeur rangée
+ * dans une texture RGBA (WebGL 1), lue avec un filtrage PCF 2×2 bilinéaire.
+ */
+const SHADOW_GLSL = `
+uniform sampler2D uShadowMap;
+uniform mat4 uLightMat;
+uniform float uShadowOn;
+uniform float uShadowTexel;
+float unpackDepth(vec4 c) { return dot(c, vec4(1.0, 1.0 / 255.0, 1.0 / 65025.0, 1.0 / 16581375.0)); }
+float shadowTap(vec2 uv, float depth) { return step(depth, unpackDepth(texture2D(uShadowMap, uv))); }
+float sunVisibility(vec3 modelPos) {
+  if (uShadowOn < 0.5) return 1.0;
+  vec4 lp = uLightMat * vec4(modelPos, 1.0);
+  vec2 uv = lp.xy * 0.5 + 0.5;
+  if (uv.x <= 0.0 || uv.y <= 0.0 || uv.x >= 1.0 || uv.y >= 1.0) return 1.0;
+  float depth = lp.z * 0.5 + 0.5 - 0.0009;
+  vec2 texel = uv / uShadowTexel - 0.5;
+  vec2 f = fract(texel);
+  vec2 base = (floor(texel) + 0.5) * uShadowTexel;
+  float a = shadowTap(base, depth);
+  float b = shadowTap(base + vec2(uShadowTexel, 0.0), depth);
+  float c = shadowTap(base + vec2(0.0, uShadowTexel), depth);
+  float d = shadowTap(base + vec2(uShadowTexel), depth);
+  // Fondu vers le bord de la zone couverte : pas de coupure franche au loin.
+  float edge = smoothstep(1.0, 0.85, max(abs(lp.x), abs(lp.y)));
+  return mix(1.0, mix(mix(a, b, f.x), mix(c, d, f.x), f.y), edge);
+}`;
+
+const DEPTH_VS = `
+attribute vec3 aPos;
+uniform mat4 uLightMat;
+void main() {
+  gl_Position = uLightMat * vec4(aPos, 1.0);
+}`;
+
+const DEPTH_FS = `
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+void main() {
+  vec4 c = fract(gl_FragCoord.z * vec4(1.0, 255.0, 65025.0, 16581375.0));
+  c -= c.yzww * vec4(1.0 / 255.0, 1.0 / 255.0, 1.0 / 255.0, 0.0);
+  gl_FragColor = c;
+}`;
+
 const TERRAIN_VS = `
 attribute vec3 aPos;
 attribute vec2 aUv;
@@ -207,14 +256,17 @@ attribute float aShade;
 uniform mat4 uCam;
 uniform mat3 uDetailMat;
 uniform mat3 uGroundWorld;
+uniform mat4 uGroundModel;
 varying vec2 vUv;
 varying vec2 vDetail;
 varying vec2 vWorld;
+varying vec3 vModel;
 varying float vShade;
 varying float vW;
 void main() {
   gl_Position = uCam * vec4(aPos, 1.0);
   vWorld = (uGroundWorld * vec3(aPos.xy, 1.0)).xy;
+  vModel = (uGroundModel * vec4(aPos, 1.0)).xyz;
   vUv = aUv;
   vDetail = (uDetailMat * vec3(aPos.xy, 1.0)).xy;
   vShade = aShade;
@@ -222,7 +274,11 @@ void main() {
 }`;
 
 const TERRAIN_FS = `
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
 precision mediump float;
+#endif
 uniform sampler2D uTex;
 uniform sampler2D uDetail;
 uniform float uDetailOn;
@@ -234,10 +290,12 @@ uniform float uNight;
 varying vec2 vUv;
 varying vec2 vDetail;
 varying vec2 vWorld;
+varying vec3 vModel;
 varying float vShade;
 varying float vW;
 ${CLOUD_GLSL}
 ${CLOUD_SHADOW_GLSL}
+${SHADOW_GLSL}
 void main() {
   vec4 color = texture2D(uTex, vUv);
   // Sol fin autour du survivant, fondu vers le sol général sur ses bords.
@@ -246,7 +304,9 @@ void main() {
   if (detail > 0.0) color = mix(color, texture2D(uDetail, vDetail), detail);
   // Lumière du ciel + soleil direct voilé par l'ombre des nuages (la nuit est
   // déjà peinte dans le sol 2D).
-  vec3 light = uAmbient + uSunLight * max(uSunDir.z, 0.0) * cloudShadow(vWorld);
+  // Le sol relevé de 0,25 m évite l'acné d'ombre sur le relief.
+  float sun = cloudShadow(vWorld) * sunVisibility(vModel + vec3(0.0, 0.0, 0.25));
+  vec3 light = uAmbient + uSunLight * max(uSunDir.z, 0.0) * sun;
   color.rgb *= vShade * mix(light, vec3(1.0), uNight);
   float fog = clamp((vW - uFogRange.x) / (uFogRange.y - uFogRange.x), 0.0, 1.0);
   gl_FragColor = vec4(mix(color.rgb, uFog, fog), 1.0);
@@ -263,9 +323,11 @@ uniform mat3 uGroundWorld;
 varying vec3 vNormal;
 varying vec2 vFacade;
 varying vec2 vWorld;
+varying vec3 vModel;
 varying float vTone;
 varying float vW;
 void main() {
+  vModel = aPos;
   vec4 ground = uModel * vec4(aPos, 1.0);
   gl_Position = uCam * ground;
   vWorld = (uGroundWorld * vec3(ground.xy, 1.0)).xy;
@@ -276,7 +338,11 @@ void main() {
 }`;
 
 const BUILDING_FS = `
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
 precision mediump float;
+#endif
 uniform vec3 uLight;
 uniform float uNight;
 uniform vec3 uFog;
@@ -288,10 +354,12 @@ uniform vec3 uSunLight;
 varying vec3 vNormal;
 varying vec2 vFacade;
 varying vec2 vWorld;
+varying vec3 vModel;
 varying float vTone;
 varying float vW;
 ${CLOUD_GLSL}
 ${CLOUD_SHADOW_GLSL}
+${SHADOW_GLSL}
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 void main() {
   vec3 concrete = vec3(0.50, 0.49, 0.45);
@@ -388,7 +456,14 @@ void main() {
   // Ciel (plus fort sur les toits) + soleil direct sous l'ombre des nuages ;
   // la nuit garde l'ancien éclairage sombre et uniforme.
   vec3 N = normalize(vNormal);
-  vec3 light = uAmbient * (0.8 + 0.35 * N.z) + uSunLight * max(dot(N, normalize(uLight)), 0.0) * cloudShadow(vWorld);
+  vec3 L = normalize(uLight);
+  // Ombre des autres volumes (point décalé le long de la normale contre l'acné).
+  float sun = cloudShadow(vWorld) * sunVisibility(vModel + N * 0.35);
+  // Occlusion au pied des murs : le ciel y est en partie caché par le sol et les voisins.
+  float ao = vFacade.y < 0.0 ? 1.0 : mix(0.55, 1.0, smoothstep(0.0, 3.0, vFacade.y));
+  // Lumière rebondie par le sol ensoleillé sur le bas des façades (approximation d'illumination globale).
+  vec3 bounce = uSunLight * max(L.z, 0.0) * vec3(0.2, 0.17, 0.13) * (1.0 - max(N.z, 0.0)) * (1.0 - smoothstep(0.0, 12.0, max(vFacade.y, 0.0)) * 0.6);
+  vec3 light = (uAmbient * (0.8 + 0.35 * N.z) + bounce) * ao + uSunLight * max(dot(N, L), 0.0) * sun;
   color *= mix(light, vec3(0.2), uNight);
   color += glow * vec3(1.0, 0.72, 0.36);
   float fog = clamp((vW - uFogRange.x) / (uFogRange.y - uFogRange.x), 0.0, 1.0);
@@ -487,6 +562,37 @@ export function invert4(m) {
   return inv;
 }
 
+/**
+ * Projection orthographique vue du soleil (repère des volumes, en mètres) :
+ * carré de 2·radius centré sur center, profondeur ±depth le long des rayons.
+ * @param {number[]} sun direction vers le soleil (est, nord, haut)
+ * @param {number[]} center
+ * @param {number} radius
+ * @param {number} depth
+ */
+export function shadowMatrix(sun, center, radius, depth) {
+  const length = Math.hypot(sun[0], sun[1], sun[2]) || 1;
+  const d = [-sun[0] / length, -sun[1] / length, -sun[2] / length];
+  let r = [d[1], -d[0], 0];
+  const rl = Math.hypot(r[0], r[1]);
+  r = rl < 1e-4 ? [1, 0, 0] : [r[0] / rl, r[1] / rl, 0];
+  const u = [r[1] * d[2] - r[2] * d[1], r[2] * d[0] - r[0] * d[2], r[0] * d[1] - r[1] * d[0]];
+  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const rows = [
+    [...r.map((value) => value / radius), -dot(r, center) / radius],
+    [...u.map((value) => value / radius), -dot(u, center) / radius],
+    [...d.map((value) => value / depth), -dot(d, center) / depth],
+    [0, 0, 0, 1]
+  ];
+  const matrix = new Float32Array(16);
+  for (let col = 0; col < 4; col += 1) for (let row = 0; row < 4; row += 1) matrix[col * 4 + row] = rows[row][col];
+  return matrix;
+}
+
+/** Côté de la carte d'ombre (texels) et rayon couvert (m) autour du survivant. */
+export const SHADOW_SIZE = 2048;
+export const SHADOW_RADIUS = 260;
+
 export const TERRAIN_COLUMNS = 56;
 export const TERRAIN_ROWS = 64;
 
@@ -551,6 +657,26 @@ export class ImmersiveGL {
     this.buildings = compile(gl, BUILDING_VS, BUILDING_FS);
     this.sprites = compile(gl, SPRITE_VS, SPRITE_FS);
     this.sky = compile(gl, SKY_VS, SKY_FS);
+    this.depth = compile(gl, DEPTH_VS, DEPTH_FS);
+    this.shadowSize = Math.min(SHADOW_SIZE, this.maxTexture);
+    this.shadowTexture = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, this.shadowTexture);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, this.shadowSize, this.shadowSize, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    this.shadowDepth = gl.createRenderbuffer();
+    gl.bindRenderbuffer(gl.RENDERBUFFER, this.shadowDepth);
+    gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, this.shadowSize, this.shadowSize);
+    this.shadowFramebuffer = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.shadowFramebuffer);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.shadowTexture, 0);
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, this.shadowDepth);
+    this.shadowReady = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    this.shadowKey = "";
+    this.lightMatrix = new Float32Array(16);
     this.blit = compile(gl, SKY_VS, BLIT_FS);
     this.quadBuffer = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, this.quadBuffer);
@@ -634,6 +760,7 @@ export class ImmersiveGL {
    *   atmosphere?: any, rig?: { ambient: number[], sun: number[], dir: number[] }, overcast?: number,
    *   toWorld?: Float32Array, groundWorld?: Float32Array, cameraWorld?: number[], cloudAmbient?: number[],
    *   wind?: number[], time?: number, flash?: number, stars?: number, daylight?: number[],
+   *   shadowKey?: string, shadowCenter?: number[],
    *   pixelsPerMeter?: number, player?: number[] | null,
    *   detail?: { canvas: HTMLCanvasElement, matrix: Float32Array } | null,
    *   frameOf: (figure: any) => { image: any, sx: number, sy: number, sw: number, sh: number } | null
@@ -663,6 +790,24 @@ export class ImmersiveGL {
     gl.disable(gl.DEPTH_TEST);
     if (atmo) this.renderSky(scene, cam, fog, width, height);
     gl.enable(gl.DEPTH_TEST);
+
+    // Maillages des volumes (bâtiments OSM, base, décor) puis carte d'ombre.
+    if (this.buildingKey !== scene.buildingKey) {
+      const mesh = scene.buildingMesh();
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.buildingBuffer);
+      gl.bufferData(gl.ARRAY_BUFFER, mesh, gl.STATIC_DRAW);
+      this.buildingCount = mesh.length / 9;
+      this.buildingKey = scene.buildingKey;
+    }
+    // Fourgon : petit maillage refait seulement quand il bouge.
+    if (this.vehicleKey !== (scene.vehicleKey ?? "none")) {
+      const mesh = scene.vehicleMesh?.() ?? new Float32Array(0);
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.vehicleBuffer);
+      gl.bufferData(gl.ARRAY_BUFFER, mesh, gl.DYNAMIC_DRAW);
+      this.vehicleCount = mesh.length / 9;
+      this.vehicleKey = scene.vehicleKey ?? "none";
+    }
+    this.renderShadows(scene, width, height);
 
     // Sol drapé.
     gl.bindTexture(gl.TEXTURE_2D, this.groundTexture);
@@ -705,22 +850,6 @@ export class ImmersiveGL {
     gl.drawArrays(gl.TRIANGLES, 0, this.terrainCount);
     this.unbind(this.terrain);
 
-    // Bâtiments extrudés.
-    if (this.buildingKey !== scene.buildingKey) {
-      const mesh = scene.buildingMesh();
-      gl.bindBuffer(gl.ARRAY_BUFFER, this.buildingBuffer);
-      gl.bufferData(gl.ARRAY_BUFFER, mesh, gl.STATIC_DRAW);
-      this.buildingCount = mesh.length / 9;
-      this.buildingKey = scene.buildingKey;
-    }
-    // Fourgon : petit maillage refait seulement quand il bouge.
-    if (this.vehicleKey !== (scene.vehicleKey ?? "none")) {
-      const mesh = scene.vehicleMesh?.() ?? new Float32Array(0);
-      gl.bindBuffer(gl.ARRAY_BUFFER, this.vehicleBuffer);
-      gl.bufferData(gl.ARRAY_BUFFER, mesh, gl.DYNAMIC_DRAW);
-      this.vehicleCount = mesh.length / 9;
-      this.vehicleKey = scene.vehicleKey ?? "none";
-    }
     for (const { buffer, count } of [{ buffer: this.buildingBuffer, count: this.buildingCount }, { buffer: this.vehicleBuffer, count: this.vehicleCount }]) {
       if (count <= 0) continue;
       gl.enable(gl.BLEND);
@@ -761,6 +890,47 @@ export class ImmersiveGL {
     // Ombre franche sous des nuages épars ; diffuse (déjà dans la lumière) par ciel couvert.
     gl.uniform1f(u.uShadowStrength, atmo ? 0.75 * Math.min(1, atmo.density) * (1 - atmo.coverage * 0.6) : 0);
     gl.uniformMatrix3fv(u.uGroundWorld, false, scene.groundWorld ?? new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1]));
+    const shadowOn = this.shadowReady && Boolean(scene.shadowKey);
+    gl.uniform1f(u.uShadowOn, shadowOn ? 1 : 0);
+    gl.uniformMatrix4fv(u.uLightMat, false, this.lightMatrix);
+    gl.uniform1f(u.uShadowTexel, 1 / this.shadowSize);
+    gl.uniform1i(u.uShadowMap, 2);
+    gl.activeTexture(gl.TEXTURE2);
+    gl.bindTexture(gl.TEXTURE_2D, this.shadowTexture);
+    gl.activeTexture(gl.TEXTURE0);
+    if (u.uGroundModel) gl.uniformMatrix4fv(u.uGroundModel, false, invert4(scene.model) ?? new Float32Array(16));
+  }
+
+  /**
+   * Carte d'ombre des volumes vue du soleil, refaite seulement quand le soleil,
+   * les maillages ou la zone couverte changent (repère des volumes, fixe au monde).
+   */
+  renderShadows(scene, width, height) {
+    const gl = this.gl;
+    if (!this.shadowReady || !scene.shadowKey || !scene.shadowCenter) return;
+    const key = `${scene.shadowKey}|${this.buildingKey}|${this.vehicleKey}`;
+    if (key === this.shadowKey) return;
+    this.shadowKey = key;
+    this.lightMatrix = shadowMatrix(scene.light, scene.shadowCenter, SHADOW_RADIUS, SHADOW_RADIUS * 1.5);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.shadowFramebuffer);
+    gl.viewport(0, 0, this.shadowSize, this.shadowSize);
+    gl.clearColor(1, 1, 1, 1);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.enable(gl.DEPTH_TEST);
+    gl.depthMask(true);
+    gl.disable(gl.BLEND);
+    gl.useProgram(this.depth.program);
+    gl.uniformMatrix4fv(this.depth.uniforms.uLightMat, false, this.lightMatrix);
+    for (const { buffer, count } of [{ buffer: this.buildingBuffer, count: this.buildingCount }, { buffer: this.vehicleBuffer, count: this.vehicleCount }]) {
+      if (count <= 0) continue;
+      gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+      this.bindAttributes(this.depth, [["aPos", 3], ["aNormal", 3], ["aFacade", 2], ["aTone", 1]], 9);
+      gl.drawArrays(gl.TRIANGLES, 0, count);
+      this.unbind(this.depth);
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, width, height);
+    gl.clearColor(0, 0, 0, 0);
   }
 
   /** Ciel et nuages à mi-résolution, puis recopiés sur tout l'écran (derrière le sol). */

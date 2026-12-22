@@ -88,3 +88,24 @@ test("l'inverse de la caméra ramène l'écran vers le monde (rayons du ciel)", 
   }
   assert.equal(invert4(new Float32Array(16)), null);
 });
+
+test("la carte d'ombre projette le long des rayons du soleil", async () => {
+  const { shadowMatrix } = await import("../src/immersive-gl.js");
+  const apply = (m, p) => [0, 1, 2].map((row) => m[row] * p[0] + m[4 + row] * p[1] + m[8 + row] * p[2] + m[12 + row]);
+  for (const sun of [[0.24, -0.48, 0.85], [-0.9, 0.1, 0.42], [0, 0, 1]]) {
+    const length = Math.hypot(...sun);
+    const m = shadowMatrix(sun, [10, -20, 50], 260, 390);
+    const center = apply(m, [10, -20, 50]);
+    center.forEach((value) => assert.ok(Math.abs(value) < 1e-5));
+    // Un toit et le point du sol qu'il ombre tombent au même texel ; le sol est plus profond.
+    const roof = [40, 30, 80];
+    const ground = roof.map((value, index) => value - (sun[index] / length) * 60);
+    const a = apply(m, roof);
+    const b = apply(m, ground);
+    assert.ok(Math.abs(a[0] - b[0]) < 1e-5 && Math.abs(a[1] - b[1]) < 1e-5);
+    assert.ok(b[2] > a[2]);
+    // Bord de la zone : rayon 260 m.
+    const side = apply(m, [10 + 260 * (sun[2] === 1 ? 1 : sun[1] / Math.hypot(sun[0], sun[1])), -20 - 260 * (sun[2] === 1 ? 0 : sun[0] / Math.hypot(sun[0], sun[1])), 50]);
+    assert.ok(Math.abs(Math.abs(side[0]) - 1) < 1e-4);
+  }
+});
