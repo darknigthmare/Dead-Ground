@@ -1,4 +1,4 @@
-import { FallbackMapAdapter } from "./fallback-map.js";
+import { FallbackMapAdapter, WATER_MASK_COLOR } from "./fallback-map.js";
 import {
   geocodeWithNominatim,
   metersPerTilePixel,
@@ -49,6 +49,59 @@ function gradeTile(image) {
   return canvas;
 }
 
+/** Un pixel d'une tuile OSM standard est-il de l'eau (#aad3df, à l'anticrénelage près) ? */
+export function isOsmWater(r, g, b) {
+  return Math.abs(r - 170) <= 14 && Math.abs(g - 211) <= 12 && Math.abs(b - 223) <= 12;
+}
+
+const WATER_TILE_SIZE = 128;
+
+/**
+ * Eau d'une tuile, extraite avant l'étalonnage (l'original est ensuite libéré) :
+ * pixels d'eau à la couleur repère, le reste transparent, et une carte 0/1
+ * pour savoir où est l'eau sans relire le canvas ; null sans eau.
+ * @returns {{ canvas: HTMLCanvasElement, flags: Uint8Array } | null}
+ */
+function waterTile(image) {
+  if (typeof document === "undefined") return null;
+  const canvas = document.createElement("canvas");
+  canvas.width = WATER_TILE_SIZE;
+  canvas.height = WATER_TILE_SIZE;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  if (!ctx) return null;
+  try {
+    ctx.drawImage(image, 0, 0, WATER_TILE_SIZE, WATER_TILE_SIZE);
+    const data = ctx.getImageData(0, 0, WATER_TILE_SIZE, WATER_TILE_SIZE);
+    const pixels = data.data;
+    const size = WATER_TILE_SIZE;
+    const flags = new Uint8Array(size * size);
+    for (let i = 0; i < flags.length; i += 1) flags[i] = isOsmWater(pixels[i * 4], pixels[i * 4 + 1], pixels[i * 4 + 2]) ? 1 : 0;
+    // Un pixel d'eau isolé (texte, icône) n'est pas de l'eau : au moins deux voisins d'eau.
+    const at = (x, y) => (x < 0 || y < 0 || x >= size || y >= size ? 1 : flags[y * size + x]);
+    let water = 0;
+    for (let index = 0; index < pixels.length; index += 4) {
+      const i = index / 4;
+      const x = i % size;
+      const y = (i - x) / size;
+      const kept = flags[i] && at(x - 1, y) + at(x + 1, y) + at(x, y - 1) + at(x, y + 1) >= 2;
+      if (kept) {
+        pixels[index] = 170;
+        pixels[index + 1] = 211;
+        pixels[index + 2] = 223;
+        pixels[index + 3] = 255;
+        water += 1;
+      } else pixels[index + 3] = 0;
+    }
+    if (!water) return null;
+    ctx.putImageData(data, 0, 0);
+    const kept = new Uint8Array(size * size);
+    for (let i = 0; i < kept.length; i += 1) kept[i] = pixels[i * 4 + 3] ? 1 : 0;
+    return { canvas, flags: kept };
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Carte OpenStreetMap : tuiles raster sous la couche tactique, terrain
  * procédural en secours tant qu'une tuile manque (hors ligne compris).
@@ -59,8 +112,10 @@ export class OsmMapAdapter extends FallbackMapAdapter {
     super(options);
     this.provider = "osm";
     this.tileTemplate = options.tileUrl || OSM_TILE_URL;
-    /** @type {Map<string, { image: HTMLImageElement, graded: HTMLCanvasElement | null, ready: boolean, failed: boolean }>} */
+    /** @type {Map<string, { image: HTMLImageElement, graded: HTMLCanvasElement | null, water: { canvas: HTMLCanvasElement, flags: Uint8Array } | null, ready: boolean, failed: boolean }>} */
     this.tiles = new Map();
+    /** Nombre de tuiles chargées qui contiennent de l'eau (le décor évite l'eau). */
+    this.waterTilesVersion = 0;
     this.canvas.setAttribute("aria-label", "Carte OpenStreetMap");
     this.attribution = document.createElement("div");
     this.attribution.className = "osm-attribution";
@@ -237,6 +292,8 @@ export class OsmMapAdapter extends FallbackMapAdapter {
     ctx.fillStyle = "rgba(40, 38, 32, .28)";
     ctx.fill();
     fill("water", this.meterPattern(ctx, "water") ?? "#1d2b2c");
+    const water = paths.areas.get("water");
+    if (water) this.maskDraw((mask) => { mask.fillStyle = WATER_MASK_COLOR; mask.fill(water); });
     fill("grass", this.meterPattern(ctx, "grass") ?? "#4a5a33");
     fill("pitch", AREA_COLORS.pitch);
     fill("wood", this.meterPattern(ctx, "grass") ?? "#3a4a2a");
@@ -362,11 +419,30 @@ export class OsmMapAdapter extends FallbackMapAdapter {
     }
   }
 
+  /** Ce point est-il dans l'eau, d'après la tuile chargée la plus détaillée ? */
+  isWater(position) {
+    for (let z = 19; z >= 13; z -= 1) {
+      const pixel = worldPixel(position, z);
+      const x = Math.floor(pixel.x / OSM_TILE_SIZE);
+      const y = Math.floor(pixel.y / OSM_TILE_SIZE);
+      const record = this.tiles.get(`${z}/${x}/${y}`);
+      if (!record?.ready) continue;
+      if (!record.water) return false;
+      const scale = WATER_TILE_SIZE / OSM_TILE_SIZE;
+      const px = Math.min(WATER_TILE_SIZE - 1, Math.floor((pixel.x - x * OSM_TILE_SIZE) * scale));
+      const py = Math.min(WATER_TILE_SIZE - 1, Math.floor((pixel.y - y * OSM_TILE_SIZE) * scale));
+      return record.water.flags[py * WATER_TILE_SIZE + px] === 1;
+    }
+    return false;
+  }
+
   /** Dessine la tuile, ou la portion agrandie de sa tuile parente déjà chargée. */
   drawTile(ctx, z, x, y, sx, sy, span) {
     const tile = this.tile(z, x, y);
     if (tile.ready) {
       ctx.drawImage(tile.graded ?? tile.image, sx, sy, span + 0.6, span + 0.6);
+      // Couleurs d'origine dans le masque de l'eau : la mer et les rivières des tuiles y gardent leur bleu.
+      if (tile.water) this.maskDraw((mask) => mask.drawImage(tile.water.canvas, sx, sy, span + 0.6, span + 0.6));
       return true;
     }
     if (z <= 1) return false;
@@ -374,6 +450,8 @@ export class OsmMapAdapter extends FallbackMapAdapter {
     if (!parent?.ready) return false;
     const half = OSM_TILE_SIZE / 2;
     ctx.drawImage(parent.graded ?? parent.image, (x & 1) * half, (y & 1) * half, half, half, sx, sy, span + 0.6, span + 0.6);
+    const w = WATER_TILE_SIZE / 2;
+    if (parent.water) this.maskDraw((mask) => mask.drawImage(parent.water.canvas, (x & 1) * w, (y & 1) * w, w, w, sx, sy, span + 0.6, span + 0.6));
     return true;
   }
 
@@ -390,8 +468,10 @@ export class OsmMapAdapter extends FallbackMapAdapter {
     // CORS : le sol reste lisible par WebGL (texture du relief 3D).
     image.crossOrigin = "anonymous";
     image.decoding = "async";
-    record = { image, graded: null, ready: false, failed: false };
+    record = { image, graded: null, water: null, ready: false, failed: false };
     image.addEventListener("load", () => {
+      record.water = waterTile(image);
+      if (record.water) this.waterTilesVersion += 1;
       record.graded = gradeTile(image);
       // L'original n'est plus utile une fois étalonné : la mémoire reste bornée.
       if (record.graded) image.removeAttribute("src");

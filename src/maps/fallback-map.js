@@ -8,7 +8,7 @@ import { stableNoise } from "../rng.js";
 import { artImage, TEXTURE_ART, TREE_ART } from "../art.js";
 import { drawImmersiveScene, figureFrame, PIN_POLE_METERS } from "../immersive.js";
 import { ImmersiveGL, terrainGrid } from "../immersive-gl.js";
-import { atmosphereTarget, blendAtmosphere, fogColor, lightRig, skyOvercast } from "../atmosphere.js";
+import { atmosphereTarget, blendAtmosphere, fogColor, lightRig, skyOvercast, waterLook } from "../atmosphere.js";
 import { buildingMesh, lodBuildings } from "../buildings.js";
 import { baseKey, baseParts, decorParts, outpostParts, vehicleKey, vehicleParts } from "../base3d.js";
 import { decorInDisk, decorZones } from "../decor.js";
@@ -26,6 +26,8 @@ const FIGURE_METERS = Object.freeze({
 });
 const FIGURE_FILL = 0.89;
 /** Rayon (m) du décor de rue construit en volumes autour de l'origine du maillage. */
+/** Couleur de l'eau des tuiles OpenStreetMap : repère de l'eau dans le masque. */
+export const WATER_MASK_COLOR = "#aad3df";
 const DECOR_MESH_RADIUS = 600;
 /** Sol fin autour du survivant (relief WebGL) : 1024 px à 14 px/m ≈ 73 m de côté. */
 const DETAIL_SIZE = 1024;
@@ -77,6 +79,8 @@ export class FallbackMapAdapter {
     /** Distance caméra–survivant de la vue immersive (m), molette pour la changer. */
     /** @type {number} */
     this.cameraMeters = IMMERSIVE_CAMERA_METERS.initial;
+    /** Tuiles d'eau connues (carte OSM) : le décor 3D est refait quand il en arrive. */
+    this.waterTilesVersion = 0;
     /** @type {((gx: number, gy: number) => number) | null} */
     this.reliefHeight = null;
     /** Balises cliquables de la dernière image (coordonnées écran). */
@@ -490,7 +494,14 @@ export class FallbackMapAdapter {
     if (!state.base?.pos) return [];
     const shift = localMeters(origin, state.base.pos);
     return decorInDisk(state.seed ?? 0, localMeters(state.base.pos, origin), radius, decorZones(state, localMeters))
-      .map((decor) => ({ ...decor, x: decor.x + shift.x, y: decor.y + shift.y }));
+      .map((decor) => ({ ...decor, x: decor.x + shift.x, y: decor.y + shift.y }))
+      // Pas d'épave ni d'arbre mort sur l'eau (mer, port, rivières des tuiles).
+      .filter((decor) => !this.isWater(latLngFromLocalMeters(origin, decor.x, decor.y)));
+  }
+
+  /** Point dans l'eau ? Le terrain de secours n'a pas d'eau repérée. */
+  isWater(_position) {
+    return false;
   }
 
   /** Arbres morts du décor, debout comme les vrais arbres (vue du sol en cours). */
@@ -705,7 +716,7 @@ export class FallbackMapAdapter {
           lod: () => buildingMesh(lodBuildings(tile.list), groundAt)
         })),
         {
-          key: `local|${buildings?.version ?? 0}|${meshOrigin.lat},${meshOrigin.lng}|${baseKey(state.base)}|${state.seed ?? 0},${state.pois.length}|${state.pois.filter((poi) => poi.outpost).map((poi) => poi.id).join(",")}|${elevationVersion}`,
+          key: `local|${buildings?.version ?? 0}|${this.waterTilesVersion ?? 0}|${meshOrigin.lat},${meshOrigin.lng}|${baseKey(state.base)}|${state.seed ?? 0},${state.pois.length}|${state.pois.filter((poi) => poi.outpost).map((poi) => poi.id).join(",")}|${elevationVersion}`,
           always: true,
           mesh: () => buildingMesh(
             [
@@ -738,6 +749,8 @@ export class FallbackMapAdapter {
       flash,
       stars: Math.max(0, (darkness - 0.3) / 0.7) * (1 - overcast),
       daylight,
+      // Eau : masque du grand sol (mer, rivières, bassins) et reflets selon le temps.
+      water: this.waterCanvas && this.waterVersion ? { mask: this.waterCanvas, key: this.waterVersion, ...waterLook(atmosphere) } : null,
       // Carte d'ombre centrée sur le survivant (repère des volumes, pas de 40 m).
       ...this.shadowFrame(meshOrigin, reference, sun),
       figures: [...billboards, ...scene.decor],
@@ -752,6 +765,39 @@ export class FallbackMapAdapter {
    * Fond de carte mis en cache : redessiné seulement quand la vue, la taille,
    * les textures ou les tuiles changent, puis recopié à chaque image.
    */
+  /**
+   * Dessin dans le masque de l'eau (demi-résolution du sol, même repère),
+   * seulement pendant que le grand sol est redessiné en vue immersive.
+   * @param {(mask: CanvasRenderingContext2D) => void} draw
+   */
+  maskDraw(draw) {
+    const mask = this.maskCtx;
+    if (!mask) return;
+    const t = this.ctx.getTransform();
+    mask.setTransform(t.a / 2, t.b / 2, t.c / 2, t.d / 2, t.e / 2, t.f / 2);
+    draw(mask);
+  }
+
+  /** Masque de l'eau vidé, à la taille du sol : les couleurs OSM d'origine (eau #aad3df) y sont reportées. */
+  prepareWaterMask() {
+    if (!this.waterCanvas) {
+      this.waterCanvas = document.createElement("canvas");
+      this.waterCtx = this.waterCanvas.getContext("2d");
+      this.waterVersion = 0;
+    }
+    if (!this.waterCtx) return null;
+    const width = Math.max(1, Math.ceil(this.canvas.width / 2));
+    const height = Math.max(1, Math.ceil(this.canvas.height / 2));
+    if (this.waterCanvas.width !== width || this.waterCanvas.height !== height) {
+      this.waterCanvas.width = width;
+      this.waterCanvas.height = height;
+    }
+    this.waterCtx.setTransform(1, 0, 0, 1, 0, 0);
+    this.waterCtx.clearRect(0, 0, width, height);
+    this.waterVersion += 1;
+    return this.waterCtx;
+  }
+
   drawTerrain() {
     const bearing = this.camera ? this.bearing : 0;
     const key = [this.center?.lat, this.center?.lng, this.pixelsPerMeter, this.width, this.height, this.dpr, this.patterns?.size, this.terrainVersion, bearing.toFixed(4)].join("|");
@@ -772,6 +818,7 @@ export class FallbackMapAdapter {
       const size = { width: this.width, height: this.height };
       const center = this.center;
       this.ctx = this.terrainCtx;
+      this.maskCtx = this.camera ? this.prepareWaterMask() : null;
       try {
         this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
         if (bearing) {
@@ -801,6 +848,7 @@ export class FallbackMapAdapter {
         this.drawProceduralTerrain();
       } finally {
         this.ctx = target;
+        this.maskCtx = null;
         this.width = size.width;
         this.height = size.height;
         this.center = center;

@@ -206,3 +206,23 @@ export function lightRig(atm) {
     dir
   };
 }
+
+/**
+ * Réglages de l'eau pour une atmosphère : houle selon le vent, ronds de pluie,
+ * couleurs du ciel et des nuages qui s'y reflètent (déjà exposées, 0–1).
+ * @param {ReturnType<typeof atmosphereTarget>} atm
+ */
+export function waterLook(atm) {
+  const overcast = skyOvercast(atm);
+  const cloud = atm.sunColor.map((value, index) => {
+    const light = value * Math.max(0, atm.sun[2]) * 1.4 * (1 - overcast * 0.6) + atm.ambient[index] * 0.45 * (1 - overcast * 0.3);
+    return 1 - Math.exp(-light * 2.2);
+  });
+  return {
+    waveAmp: 0.6 + atm.wind / 9,
+    rain: Math.max(0, Math.min(1, (atm.coverage - 0.7) / 0.2)),
+    zenith: skyRadiance([0, 0, 1], atm),
+    horizon: skyRadiance([0, 0.995, 0.1], atm),
+    cloud
+  };
+}

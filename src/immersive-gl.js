@@ -249,6 +249,67 @@ void main() {
   gl_FragColor = c;
 }`;
 
+/**
+ * Eau : repérée dans le masque (couleurs OSM d'origine, #aad3df), animée par
+ * des trains de vagues ancrés au monde (amplitude selon le vent), reflet du
+ * ciel et des nuages (Fresnel de Schlick), reflet du soleil, écume des rives
+ * et ronds de pluie. Tout en mètres du monde ; vue depuis l'œil de la caméra.
+ */
+const WATER_GLSL = `
+uniform sampler2D uWater;
+uniform float uWaterOn;
+uniform vec2 uWaterTexel;
+uniform vec3 uEye;
+uniform mat3 uToWorld;
+uniform float uTime;
+uniform float uWaveAmp;
+uniform float uRain;
+uniform vec3 uSkyZenith;
+uniform vec3 uSkyHorizon;
+uniform vec3 uCloudColor;
+const vec3 OSM_WATER = vec3(0.667, 0.827, 0.875);
+float waterAt(vec2 uv) {
+  vec4 m = texture2D(uWater, uv);
+  return m.a * (1.0 - smoothstep(0.035, 0.1, distance(m.rgb, OSM_WATER)));
+}
+float waterMask(vec2 uv) {
+  // Petite dilatation : les noms écrits sur l'eau ne la trouent pas.
+  float w = waterAt(uv);
+  w = max(w, min(waterAt(uv + vec2(uWaterTexel.x, 0.0)), waterAt(uv - vec2(uWaterTexel.x, 0.0))));
+  w = max(w, min(waterAt(uv + vec2(0.0, uWaterTexel.y)), waterAt(uv - vec2(0.0, uWaterTexel.y))));
+  return w;
+}
+vec2 waveSlope(vec2 p, vec2 dir, float length, float amp) {
+  float k = 6.2832 / length;
+  float omega = sqrt(9.81 * k);
+  return dir * (amp * k * cos(dot(dir, p) * k - omega * uTime));
+}
+vec3 waterNormal(vec2 p, float calm) {
+  vec2 slope = vec2(0.0);
+  float a = uWaveAmp * calm;
+  slope += waveSlope(p, vec2(0.86, 0.5), 7.3, 0.05 * a);
+  slope += waveSlope(p, vec2(0.34, 0.94), 4.1, 0.032 * a);
+  slope += waveSlope(p, vec2(-0.6, 0.8), 2.3, 0.018 * a);
+  slope += waveSlope(p, vec2(0.97, -0.24), 1.3, 0.011 * a);
+  // Clapot fin, en bruit qui dérive.
+  vec2 q = p * 1.7 + vec2(uTime * 0.31, uTime * 0.17);
+  float e = 0.15;
+  float n = cNoise(q);
+  slope += (vec2(cNoise(q + vec2(e, 0.0)) - n, cNoise(q + vec2(0.0, e)) - n) / e) * 0.05 * a;
+  // Ronds de pluie : un impact par cellule de 0,8 m, l'onde s'élargit puis s'éteint.
+  if (uRain > 0.0) {
+    vec2 cell = floor(p / 0.8);
+    vec2 local = fract(p / 0.8) - 0.5;
+    float seed = cHash(cell);
+    float phase = fract(uTime * 0.9 + seed);
+    vec2 center = vec2(cHash(cell + 3.1), cHash(cell + 7.7)) * 0.5 - 0.25;
+    float d = length(local - center);
+    float ring = sin((d - phase * 0.45) * 60.0) * (1.0 - phase) * smoothstep(0.45, 0.0, abs(d - phase * 0.45) * 6.0);
+    slope += (local - center) / max(d, 0.001) * ring * 0.35 * uRain;
+  }
+  return normalize(vec3(-slope, 1.0));
+}`;
+
 const TERRAIN_VS = `
 attribute vec3 aPos;
 attribute vec2 aUv;
@@ -261,10 +322,12 @@ varying vec2 vUv;
 varying vec2 vDetail;
 varying vec2 vWorld;
 varying vec3 vModel;
+varying vec3 vGround;
 varying float vShade;
 varying float vW;
 void main() {
   gl_Position = uCam * vec4(aPos, 1.0);
+  vGround = aPos;
   vWorld = (uGroundWorld * vec3(aPos.xy, 1.0)).xy;
   vModel = (uGroundModel * vec4(aPos, 1.0)).xyz;
   vUv = aUv;
@@ -291,11 +354,13 @@ varying vec2 vUv;
 varying vec2 vDetail;
 varying vec2 vWorld;
 varying vec3 vModel;
+varying vec3 vGround;
 varying float vShade;
 varying float vW;
 ${CLOUD_GLSL}
 ${CLOUD_SHADOW_GLSL}
 ${SHADOW_GLSL}
+${WATER_GLSL}
 void main() {
   vec4 color = texture2D(uTex, vUv);
   // Sol fin autour du survivant, fondu vers le sol général sur ses bords.
@@ -308,6 +373,30 @@ void main() {
   float sun = cloudShadow(vWorld) * sunVisibility(vModel + vec3(0.0, 0.0, 0.25));
   vec3 light = uAmbient + uSunLight * max(uSunDir.z, 0.0) * sun;
   color.rgb *= vShade * mix(light, vec3(1.0), uNight);
+  float water = uWaterOn > 0.5 ? waterMask(vUv) : 0.0;
+  if (water > 0.01) {
+    // Rive : de l'écume là où la terre est à moins de ~3 texels du masque.
+    vec2 r = uWaterTexel * 3.0;
+    float land = 4.0 - waterAt(vUv + vec2(r.x, 0.0)) - waterAt(vUv - vec2(r.x, 0.0)) - waterAt(vUv + vec2(0.0, r.y)) - waterAt(vUv - vec2(0.0, r.y));
+    // Vagues lissées au loin (pas de scintillement sous le pixel).
+    float calm = 1.0 - smoothstep(2.0, 6.0, vW);
+    vec3 N = waterNormal(vWorld, calm);
+    vec3 V = normalize(uToWorld * (uEye - vGround));
+    vec3 R = reflect(-V, N);
+    R.z = abs(R.z);
+    vec3 sky = mix(uSkyHorizon, uSkyZenith, sqrt(clamp(R.z, 0.0, 1.0)));
+    // Nuages reflétés : le même champ que le ciel, au point où le rayon réfléchi les traverse.
+    vec2 hit = vWorld + R.xy / max(R.z, 0.08) * uCloudMid;
+    sky = mix(sky, uCloudColor, cloudCover((hit + uWind) / ${CLOUD_SCALE.toFixed(1)}) * 0.85 * smoothstep(0.02, 0.25, R.z));
+    float fresnel = 0.02 + 0.98 * pow(1.0 - max(dot(N, V), 0.0), 5.0);
+    vec3 body = vec3(0.016, 0.05, 0.058) * (uAmbient * 1.8 + uSunLight * 0.35 * max(uSunDir.z, 0.0));
+    vec3 wcolor = mix(body, sky, fresnel);
+    float glint = pow(max(dot(R, uSunDir), 0.0), 700.0) * 5.0 + pow(max(dot(R, uSunDir), 0.0), 60.0) * 0.12;
+    wcolor += uSunLight * glint * sun * (1.0 - uNight);
+    float foam = clamp(land * 0.5, 0.0, 1.0) * (0.55 + 0.45 * cNoise(vWorld * 2.3 + vec2(uTime * 0.4, -uTime * 0.25)));
+    wcolor = mix(wcolor, (uAmbient + uSunLight * max(uSunDir.z, 0.0) * sun) * 0.85, foam * 0.75);
+    color.rgb = mix(color.rgb, wcolor, water);
+  }
   float fog = clamp((vW - uFogRange.x) / (uFogRange.y - uFogRange.x), 0.0, 1.0);
   gl_FragColor = vec4(mix(color.rgb, uFog, fog), 1.0);
 }`;
@@ -754,6 +843,11 @@ export class ImmersiveGL {
     gl.bindTexture(gl.TEXTURE_2D, this.detailTexture);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
     this.clampLinear();
+    this.waterTexture = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, this.waterTexture);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+    this.clampLinear();
+    this.waterKey = -1;
     this.terrainBuffer = gl.createBuffer();
     this.terrainCount = 0;
     this.terrainKey = "";
@@ -828,6 +922,7 @@ export class ImmersiveGL {
    *   toWorld?: Float32Array, groundWorld?: Float32Array, cameraWorld?: number[], cloudAmbient?: number[],
    *   wind?: number[], time?: number, flash?: number, stars?: number, daylight?: number[],
    *   shadowKey?: string, shadowCenter?: number[],
+   *   water?: { mask: HTMLCanvasElement, key: number, waveAmp: number, rain: number, zenith: number[], horizon: number[], cloud: number[] } | null,
    *   pixelsPerMeter?: number, player?: number[] | null,
    *   detail?: { canvas: HTMLCanvasElement, matrix: Float32Array } | null,
    *   frameOf: (figure: any) => { image: any, sx: number, sy: number, sw: number, sh: number } | null
@@ -901,6 +996,7 @@ export class ImmersiveGL {
     gl.uniform1f(this.terrain.uniforms.uDetailOn, scene.detail ? 1 : 0);
     gl.uniformMatrix3fv(this.terrain.uniforms.uDetailMat, false, scene.detail?.matrix ?? new Float32Array(9));
     this.lightUniforms(this.terrain, scene);
+    this.waterUniforms(scene, cam);
     gl.activeTexture(gl.TEXTURE1);
     gl.bindTexture(gl.TEXTURE_2D, this.detailTexture);
     if (scene.detail) {
@@ -934,6 +1030,37 @@ export class ImmersiveGL {
 
     this.renderFigures(scene, cam);
     gl.depthMask(true);
+  }
+
+  /** Masque, vagues et reflets de l'eau (sol drapé). */
+  waterUniforms(scene, cam) {
+    const gl = this.gl;
+    const u = this.terrain.uniforms;
+    const water = scene.water;
+    gl.uniform1f(u.uWaterOn, water ? 1 : 0);
+    if (!water) return;
+    gl.activeTexture(gl.TEXTURE3);
+    gl.bindTexture(gl.TEXTURE_2D, this.waterTexture);
+    if (this.waterKey !== water.key) {
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, water.mask);
+      this.clampLinear();
+      this.waterKey = water.key;
+    }
+    gl.activeTexture(gl.TEXTURE0);
+    gl.uniform1i(u.uWater, 3);
+    gl.uniform2fv(u.uWaterTexel, [1 / Math.max(1, water.mask.width), 1 / Math.max(1, water.mask.height)]);
+    // Œil de la caméra (pixels du sol) : centre de projection, noyau de la matrice.
+    const inverse = invert4(cam);
+    const eye = inverse && Math.abs(inverse[11]) > 1e-9 ? [inverse[8] / inverse[11], inverse[9] / inverse[11], inverse[10] / inverse[11]] : [0, 0, 1e4];
+    gl.uniform3fv(u.uEye, eye);
+    gl.uniformMatrix3fv(u.uToWorld, false, scene.toWorld ?? new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1]));
+    gl.uniform1f(u.uTime, scene.time ?? 0);
+    gl.uniform1f(u.uWaveAmp, water.waveAmp);
+    gl.uniform1f(u.uRain, water.rain);
+    gl.uniform3fv(u.uSkyZenith, water.zenith);
+    gl.uniform3fv(u.uSkyHorizon, water.horizon);
+    gl.uniform3fv(u.uCloudColor, water.cloud);
   }
 
   /**

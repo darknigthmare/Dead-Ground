@@ -109,3 +109,17 @@ test("la carte d'ombre projette le long des rayons du soleil", async () => {
     assert.ok(Math.abs(Math.abs(side[0]) - 1) < 1e-4);
   }
 });
+
+test("eau : houle selon le vent, ronds de pluie sous l'averse, reflets du ciel", async () => {
+  const { waterLook } = await import("../src/atmosphere.js");
+  const clear = waterLook(atmosphereTarget(13 * 60, "clear", 45));
+  const storm = waterLook(atmosphereTarget(13 * 60, "storm", 45));
+  const rain = waterLook(atmosphereTarget(13 * 60, "rain", 45));
+  assert.ok(storm.waveAmp > clear.waveAmp);
+  assert.equal(clear.rain, 0);
+  assert.ok(rain.rain > 0 && storm.rain === 1);
+  assert.ok(clear.zenith[2] > clear.zenith[0], "le ciel bleu se reflète");
+  for (const look of [clear, storm, rain]) for (const value of [...look.cloud, ...look.horizon]) assert.ok(value >= 0 && value <= 1);
+  const night = waterLook(atmosphereTarget(1 * 60, "clear", 45));
+  assert.ok(Math.max(...night.cloud) < Math.max(...clear.cloud));
+});
