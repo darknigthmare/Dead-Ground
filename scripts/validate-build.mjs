@@ -258,7 +258,8 @@ const required = [
   "src/elevation.js",
   "src/buildings.js",
   "src/ground.js",
-  "src/base3d.js"
+  "src/base3d.js",
+  "src/atmosphere.js"
 ];
 
 for (const relativePath of required) {

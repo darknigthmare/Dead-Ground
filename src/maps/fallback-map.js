@@ -6,8 +6,9 @@ import {
 } from "../geo.js";
 import { stableNoise } from "../rng.js";
 import { artImage, TEXTURE_ART, TREE_ART } from "../art.js";
-import { drawImmersiveScene, figureFrame, PIN_POLE_METERS, skyColors } from "../immersive.js";
+import { drawImmersiveScene, figureFrame, PIN_POLE_METERS } from "../immersive.js";
 import { ImmersiveGL, terrainGrid } from "../immersive-gl.js";
+import { atmosphereTarget, blendAtmosphere, fogColor, lightRig, skyOvercast } from "../atmosphere.js";
 import { buildingMesh } from "../buildings.js";
 import { baseKey, baseParts, decorParts, outpostParts, vehicleKey, vehicleParts } from "../base3d.js";
 import { decorInDisk, decorZones } from "../decor.js";
@@ -405,7 +406,7 @@ export class FallbackMapAdapter {
     this.uprightCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const realCity = drawn3d && (this.buildingSet()?.list?.length ?? 0) > 0;
     const pins = this.immersivePins();
-    const hits = drawImmersiveScene(this.uprightCtx, camera, billboards, this.snapshot, { ...sceneOptions, skyline: !realCity, layer: drawn3d ? "sky" : undefined, pins: drawn3d ? [] : pins });
+    const hits = drawImmersiveScene(this.uprightCtx, camera, billboards, this.snapshot, { ...sceneOptions, skyline: !realCity, layer: drawn3d ? "sky" : undefined, glSky: drawn3d, pins: drawn3d ? [] : pins });
     this.pinHits = hits;
     if (drawn3d) {
       this.frontCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -540,10 +541,16 @@ export class FallbackMapAdapter {
     const buildings = this.buildingSet();
     const state = this.snapshot;
     const meshOrigin = buildings?.origin ?? state.base?.pos ?? this.center;
-    const sky = skyColors(state.totalMinutes ?? 0, state.weather?.type ?? "clear");
     const darkness = nightDarkness(state.totalMinutes ?? 0);
-    // Soleil au sud-ouest, haut : direction vers la lumière (est, nord, haut).
-    const sun = [-0.45, -0.55, 0.7];
+    // Atmosphère : soleil réel selon l'heure et la latitude, météo qui glisse.
+    const now = typeof performance !== "undefined" ? performance.now() : Date.now();
+    const elapsed = this.atmosphereClock ? (now - this.atmosphereClock) / 1000 : 0;
+    this.atmosphereClock = now;
+    this.atmosphere = blendAtmosphere(this.atmosphere ?? null, atmosphereTarget(state.totalMinutes ?? 0, state.weather?.type ?? "clear", this.center.lat), Math.min(elapsed, 5));
+    const atmosphere = this.atmosphere;
+    const rig = lightRig(atmosphere);
+    // Direction vers la lumière (est, nord, haut) : soleil le jour, lune la nuit.
+    const sun = rig.dir;
     const scene = this.withGroundView(() => {
       // Décor debout du sol réel (arbres) : dessiné en 3D seulement, sans marques.
       const decor = [...this.groundFigures(), ...this.deadTrees(state)];
@@ -561,17 +568,36 @@ export class FallbackMapAdapter {
         0, 0, ppm, 0,
         origin.x, origin.y, -reference * ppm, 1
       ]);
+      // Pixels du sol → mètres du monde (autour d'un repère fixe du quartier),
+      // pour ancrer nuages et ombres au monde quand la caméra tourne ou avance.
+      const worldRef = { lat: Math.round(this.center.lat * 20) / 20, lng: Math.round(this.center.lng * 20) / 20 };
+      const ax = this.camera.anchorX;
+      const ay = this.camera.anchorY;
+      const at = (gx, gy) => localMeters(worldRef, this.unproject(gx, gy));
+      const o = at(ax, ay);
+      const ex = at(ax + 100, ay);
+      const ey = at(ax, ay + 100);
+      const a = (ex.x - o.x) / 100;
+      const b = (ex.y - o.y) / 100;
+      const c = (ey.x - o.x) / 100;
+      const d = (ey.y - o.y) / 100;
+      const groundWorld = new Float32Array([a, b, 0, c, d, 0, o.x - a * ax - c * ay, o.y - b * ax - d * ay, 1]);
+      const toWorld = new Float32Array([a, b, 0, c, d, 0, 0, 0, 1 / ppm]);
       const width = this.width;
       const height = this.height;
       return {
         decor,
         model,
+        groundWorld,
+        toWorld,
+        cameraWorld: [o.x, o.y, 2],
+        forward: [-c, -d],
         terrainGrid: () => this.withGroundView(() => terrainGrid(width, height, (gx, gy) => heightAt(this.unproject(gx, gy)), light))
       };
     });
     const elevationVersion = this.elevationVersion();
     try {
-      this.render3d(scene, buildings, meshOrigin, reference, billboards, camera, dpr, darkness, sky, sun, state, sceneOptions, elevationVersion);
+      this.render3d(scene, buildings, meshOrigin, reference, billboards, camera, dpr, darkness, sun, state, sceneOptions, elevationVersion, atmosphere, rig);
     } catch (error) {
       console.warn("Relief 3D interrompu, vue inclinée simple.", error);
       this.glFailed = true;
@@ -642,8 +668,16 @@ export class FallbackMapAdapter {
     return [screen.x * dpr, (camera.height - screen.y) * dpr, radius * dpr];
   }
 
-  render3d(scene, buildings, meshOrigin, reference, billboards, camera, dpr, darkness, sky, sun, state, sceneOptions, elevationVersion) {
+  render3d(scene, buildings, meshOrigin, reference, billboards, camera, dpr, darkness, sun, state, sceneOptions, elevationVersion, atmosphere, rig) {
     const ppm = this.pixelsPerMeter;
+    const overcast = skyOvercast(atmosphere);
+    const time = sceneOptions.reducedMotion ? 0 : (sceneOptions.animationTimeMs ?? 0) / 1000;
+    // Vent d'ouest-sud-ouest ; la dérive est accélérée pour rester visible.
+    const drift = atmosphere.wind * time * 6;
+    const wall = typeof performance !== "undefined" ? performance.now() : 0;
+    const flash = state.weather?.type === "storm" && !sceneOptions.reducedMotion && Math.sin(wall * 0.0007) > 0.992 ? 1 : 0;
+    const flat = rig.ambient.map((value, index) => value + rig.sun[index] * Math.max(0, rig.dir[2]));
+    const daylight = flat.map((value) => darkness + (1 - darkness) * Math.max(0.35, Math.min(1.15, value)));
     this.gl3d.render({
       camera,
       ground: this.canvas,
@@ -668,7 +702,19 @@ export class FallbackMapAdapter {
       model: scene.model,
       light: sun,
       night: darkness,
-      fog: sky.horizon,
+      fog: fogColor(atmosphere, scene.forward),
+      atmosphere,
+      rig,
+      overcast,
+      toWorld: scene.toWorld,
+      groundWorld: scene.groundWorld,
+      cameraWorld: scene.cameraWorld,
+      cloudAmbient: atmosphere.ambient.map((value) => value * 0.25 * (1 - overcast * 0.5)),
+      wind: [-0.88 * drift, -0.47 * drift],
+      time,
+      flash,
+      stars: Math.max(0, (darkness - 0.3) / 0.7) * (1 - overcast),
+      daylight,
       figures: [...billboards, ...scene.decor],
       detail: this.drawDetail(),
       pixelsPerMeter: ppm,

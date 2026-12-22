@@ -413,14 +413,15 @@ function drawPins(ctx, camera, pins, options) {
  * @param {ReturnType<import("./perspective.js").immersiveCamera>} camera
  * @param {Array<any>} figures
  * @param {any} state
- * @param {{ reducedMotion?: boolean, animationTimeMs?: number, parallaxX?: number, bearing?: number, skyline?: boolean, pins?: any[], layer?: "sky" | "front" }} options
+ * @param {{ reducedMotion?: boolean, animationTimeMs?: number, parallaxX?: number, bearing?: number, skyline?: boolean, pins?: any[], layer?: "sky" | "front", glSky?: boolean }} options
  * @returns {{ x: number, y: number, r: number, pos: { lat: number, lng: number } }[]} balises cliquables
  */
 export function drawImmersiveScene(ctx, camera, figures, state, options = {}) {
   ctx.clearRect(0, 0, camera.width, camera.height);
   if (!state) return [];
   // Avec WebGL : le ciel passe sous la 3D, les marques et la météo au-dessus.
-  if (options.layer !== "front") drawSky(ctx, camera, state, options);
+  // Ciel physique et nuages volumétriques rendus en WebGL : rien à peindre derrière.
+  if (options.layer !== "front" && !options.glSky) drawSky(ctx, camera, state, options);
   if (options.layer === "sky") return [];
   drawFigures(ctx, camera, figures, state, options, options.layer === "front");
   const hits = options.pins?.length ? drawPins(ctx, camera, options.pins, options) : [];

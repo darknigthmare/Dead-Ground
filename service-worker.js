@@ -233,7 +233,8 @@ const APP_SHELL = [
   "./src/elevation.js",
   "./src/buildings.js",
   "./src/ground.js",
-  "./src/base3d.js"
+  "./src/base3d.js",
+  "./src/atmosphere.js"
 ];
 
 self.addEventListener("install", (event) => {

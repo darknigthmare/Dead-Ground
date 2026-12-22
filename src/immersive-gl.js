@@ -6,6 +6,199 @@
  * Repère : pixels du sol (gx, gy) et hauteur h en pixels (1 m = pixelsPerMeter).
  */
 import { cameraClipMatrix } from "./perspective.js";
+import { CLOUD_SCALE, MIE, OZONE, RAYLEIGH, SKY_EXPOSURE } from "./atmosphere.js";
+
+const glslFloat = (value) => (Number.isInteger(value) ? value.toFixed(1) : String(value));
+const RAYLEIGH_GLSL = RAYLEIGH.map(glslFloat).join(", ");
+const MIE_GLSL = glslFloat(MIE);
+const OZONE_GLSL = OZONE.map(glslFloat).join(", ");
+const SKY_EXPOSURE_GLSL = glslFloat(SKY_EXPOSURE);
+
+/**
+ * Champ de nuages commun au ciel et aux ombres portées : une couverture 2D
+ * (bruit fractal ancré au monde, poussé par le vent) seuillée par la météo.
+ * q = position monde (m) / CLOUD_SCALE.
+ */
+const CLOUD_GLSL = `
+uniform float uCoverage;
+float cHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float cNoise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(cHash(i), cHash(i + vec2(1.0, 0.0)), f.x), mix(cHash(i + vec2(0.0, 1.0)), cHash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+float cFbm(vec2 p) {
+  float sum = 0.0;
+  float amp = 0.5;
+  for (int i = 0; i < 4; i++) {
+    sum += amp * cNoise(p);
+    p = p * 2.03 + vec2(17.1, 9.2);
+    amp *= 0.5;
+  }
+  return sum / 0.9375;
+}
+float cloudCover(vec2 q) {
+  float threshold = mix(0.72, 0.18, uCoverage);
+  return clamp((cFbm(q) - threshold) / 0.22, 0.0, 1.0);
+}`;
+
+/** Ombre des nuages au sol : couverture au point où le rayon du soleil traverse la couche. */
+const CLOUD_SHADOW_GLSL = `
+uniform vec3 uSunDir;
+uniform vec2 uWind;
+uniform float uCloudMid;
+uniform float uShadowStrength;
+float cloudShadow(vec2 world) {
+  vec2 lean = uSunDir.xy / max(uSunDir.z, 0.25) * uCloudMid;
+  return 1.0 - uShadowStrength * cloudCover((world + lean + uWind) / ${CLOUD_SCALE.toFixed(1)});
+}`;
+
+const SKY_VS = `
+attribute vec2 aPos;
+varying vec2 vNdc;
+void main() {
+  vNdc = aPos;
+  gl_Position = vec4(aPos, 0.0, 1.0);
+}`;
+
+/**
+ * Ciel physique (diffusion simple Rayleigh + Mie, même formule que
+ * skyRadiance) et nuages volumétriques : marche de rayon dans la couche
+ * nuageuse, éclairée par un échantillon vers le soleil (Beer + effet poudre).
+ */
+const SKY_FS = `
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+uniform mat4 uInvCam;
+uniform mat3 uToWorld;
+uniform vec2 uViewNdc;
+uniform vec4 uRect;
+uniform vec3 uCamPos;
+uniform vec3 uMoon;
+uniform vec3 uSunColor;
+uniform vec3 uSkyAmbient;
+uniform vec3 uFog;
+uniform float uHaze;
+uniform float uOvercast;
+uniform float uDensity;
+uniform float uBottom;
+uniform float uTop;
+uniform float uTime;
+uniform float uFlash;
+uniform float uStars;
+varying vec2 vNdc;
+${CLOUD_GLSL}
+${CLOUD_SHADOW_GLSL}
+const vec3 RAYLEIGH = vec3(${RAYLEIGH_GLSL});
+const float MIE = ${MIE_GLSL};
+const vec3 OZONE = vec3(${OZONE_GLSL});
+vec3 scatter(vec3 dir, vec3 body, float power, vec3 tint) {
+  float z = max(dir.z, 0.0);
+  float mu = dot(dir, body);
+  float viewMass = 1.0 / (z + 0.1);
+  float bodyMass = 1.0 / (max(body.z, -0.05) + 0.06);
+  float fade = clamp((body.z + 0.12) / 0.14, 0.0, 1.0);
+  float g = 0.76;
+  float phaseR = 0.75 * (1.0 + mu * mu);
+  float phaseM = 0.08 * (1.0 - g * g) / pow(1.0 + g * g - 2.0 * g * mu, 1.5);
+  vec3 total = RAYLEIGH + vec3(MIE * uHaze);
+  vec3 s = (RAYLEIGH * phaseR + vec3(MIE * uHaze * phaseM)) / total * (1.0 - exp(-total * viewMass));
+  return power * tint * fade * s * exp(-(total * 0.7 + OZONE) * bodyMass);
+}
+vec3 skyLinear(vec3 dir) {
+  vec3 r = scatter(dir, uSunDir, 1.0, vec3(1.0)) + scatter(dir, uMoon, 0.035, vec3(0.75, 0.85, 1.0));
+  float grey = (r.x + r.y + r.z) / 3.0;
+  return (r + (vec3(grey * 0.8) - r) * uOvercast) * (1.0 - uOvercast * 0.5) + vec3(0.004, 0.007, 0.016);
+}
+float density(vec3 p, float detail) {
+  vec2 q = (p.xy + uWind) / ${CLOUD_SCALE.toFixed(1)};
+  float c = cloudCover(q);
+  float h = (p.z - uBottom) / (uTop - uBottom);
+  // Dômes de cumulus : plus le nuage est dense, plus il monte ; bords érodés.
+  float shape = c * smoothstep(0.0, 0.08, h) * (1.0 - smoothstep(c * 0.85, c * 0.85 + 0.12, h));
+  return max(0.0, shape - detail * 0.22 * cNoise(q * 9.0 + vec2(h * 3.0, uTime * 0.01)));
+}
+void main() {
+  vec2 ndc = mix(uRect.xy, uRect.zw, vNdc * 0.5 + 0.5);
+  vec4 a = uInvCam * vec4(ndc, -1.0, 1.0);
+  vec4 b = uInvCam * vec4(ndc, 1.0, 1.0);
+  vec3 dir = normalize(uToWorld * (b.xyz / b.w - a.xyz / a.w));
+  if (dir.z < -0.002) {
+    gl_FragColor = vec4(uFog, 1.0);
+    return;
+  }
+  vec3 sky = skyLinear(dir);
+  // Soleil et lune.
+  float mu = dot(dir, uSunDir);
+  sky += uSunColor * smoothstep(0.99975, 0.99988, mu) * 18.0 * (1.0 - uOvercast);
+  sky += vec3(0.75, 0.82, 0.95) * smoothstep(0.99982, 0.99992, dot(dir, uMoon)) * 0.9 * (1.0 - uOvercast);
+  // Étoiles fixes dans le ciel (elles tournent avec la caméra).
+  if (uStars > 0.0) {
+    vec2 cell = dir.xy / (1.0 + dir.z) * 260.0;
+    float h = cHash(floor(cell));
+    float star = step(0.9965, h) * smoothstep(0.5, 0.0, length(fract(cell) - 0.5));
+    sky += vec3(0.9, 0.93, 1.0) * star * uStars * (0.6 + 0.4 * sin(uTime * 2.0 + h * 600.0)) * smoothstep(0.0, 0.15, dir.z);
+  }
+  // Nuages : marche dans la couche, du bas au sommet ou jusqu'à 28 km.
+  vec3 cloud = vec3(0.0);
+  float transmit = 1.0;
+  if (dir.z > 0.003 && uCoverage > 0.01) {
+    float t0 = max(0.0, (uBottom - uCamPos.z) / dir.z);
+    float t1 = min((uTop - uCamPos.z) / dir.z, 28000.0);
+    if (t1 > t0) {
+      const int STEPS = 18;
+      float dt = (t1 - t0) / float(STEPS);
+      float t = t0 + dt * cHash(gl_FragCoord.xy);
+      float g = 0.6;
+      float phase = mix(1.0, (1.0 - g * g) / pow(1.0 + g * g - 2.0 * g * mu, 1.5) * 0.25, 0.5);
+      vec3 lightColor = uSunColor * (1.0 - uOvercast * 0.7) + vec3(0.12, 0.14, 0.2) * uFlash * 8.0;
+      for (int i = 0; i < STEPS; i++) {
+        vec3 p = uCamPos + dir * t;
+        float d = density(p, 1.0) * uDensity;
+        if (d > 0.001) {
+          float toward = (uTop - uBottom) * 0.35;
+          float dl = density(p + uSunDir * toward, 0.0) * uDensity;
+          float sunT = exp(-dl * toward * 0.006) * (1.0 - exp(-d * 4.0));
+          float h = (p.z - uBottom) / (uTop - uBottom);
+          vec3 lit = lightColor * sunT * phase * 2.2 + uSkyAmbient * (0.45 + 0.75 * h);
+          float stepT = exp(-d * dt * 0.0045);
+          cloud += transmit * (1.0 - stepT) * lit;
+          transmit *= stepT;
+          if (transmit < 0.03) break;
+        }
+        t += dt;
+      }
+      // Perspective aérienne : les nuages lointains se fondent dans le ciel.
+      float far = 1.0 - exp(-t0 / 16000.0);
+      cloud = mix(cloud, skyLinear(dir) * (1.0 - transmit), far);
+    }
+  }
+  vec3 color = sky * transmit + cloud;
+  vec3 mapped = 1.0 - exp(-color * ${SKY_EXPOSURE_GLSL});
+  // Au ras de l'horizon, le ciel rejoint la brume posée sur le sol.
+  mapped = mix(mapped, uFog, exp(-max(dir.z, 0.0) * 30.0));
+  gl_FragColor = vec4(mapped, 1.0);
+}`;
+
+const BLIT_FS = `
+precision mediump float;
+uniform sampler2D uTex;
+uniform vec2 uTexel;
+varying vec2 vNdc;
+void main() {
+  // Léger flou en croix : fond le grain de la marche de rayon à mi-résolution.
+  vec2 uv = vNdc * 0.5 + 0.5;
+  vec4 sum = texture2D(uTex, uv) * 0.4;
+  sum += texture2D(uTex, uv + vec2(uTexel.x, 0.0)) * 0.15;
+  sum += texture2D(uTex, uv - vec2(uTexel.x, 0.0)) * 0.15;
+  sum += texture2D(uTex, uv + vec2(0.0, uTexel.y)) * 0.15;
+  sum += texture2D(uTex, uv - vec2(0.0, uTexel.y)) * 0.15;
+  gl_FragColor = sum;
+}`;
 
 const TERRAIN_VS = `
 attribute vec3 aPos;
@@ -13,12 +206,15 @@ attribute vec2 aUv;
 attribute float aShade;
 uniform mat4 uCam;
 uniform mat3 uDetailMat;
+uniform mat3 uGroundWorld;
 varying vec2 vUv;
 varying vec2 vDetail;
+varying vec2 vWorld;
 varying float vShade;
 varying float vW;
 void main() {
   gl_Position = uCam * vec4(aPos, 1.0);
+  vWorld = (uGroundWorld * vec3(aPos.xy, 1.0)).xy;
   vUv = aUv;
   vDetail = (uDetailMat * vec3(aPos.xy, 1.0)).xy;
   vShade = aShade;
@@ -32,19 +228,28 @@ uniform sampler2D uDetail;
 uniform float uDetailOn;
 uniform vec3 uFog;
 uniform vec2 uFogRange;
+uniform vec3 uAmbient;
+uniform vec3 uSunLight;
+uniform float uNight;
 varying vec2 vUv;
 varying vec2 vDetail;
+varying vec2 vWorld;
 varying float vShade;
 varying float vW;
+${CLOUD_GLSL}
+${CLOUD_SHADOW_GLSL}
 void main() {
   vec4 color = texture2D(uTex, vUv);
   // Sol fin autour du survivant, fondu vers le sol général sur ses bords.
   float edge = min(min(vDetail.x, vDetail.y), min(1.0 - vDetail.x, 1.0 - vDetail.y));
   float detail = uDetailOn * smoothstep(0.0, 0.1, edge);
   if (detail > 0.0) color = mix(color, texture2D(uDetail, vDetail), detail);
-  color.rgb *= vShade;
+  // Lumière du ciel + soleil direct voilé par l'ombre des nuages (la nuit est
+  // déjà peinte dans le sol 2D).
+  vec3 light = uAmbient + uSunLight * max(uSunDir.z, 0.0) * cloudShadow(vWorld);
+  color.rgb *= vShade * mix(light, vec3(1.0), uNight);
   float fog = clamp((vW - uFogRange.x) / (uFogRange.y - uFogRange.x), 0.0, 1.0);
-  gl_FragColor = vec4(mix(color.rgb, uFog, fog * 0.85), 1.0);
+  gl_FragColor = vec4(mix(color.rgb, uFog, fog), 1.0);
 }`;
 
 const BUILDING_VS = `
@@ -54,12 +259,16 @@ attribute vec2 aFacade;
 attribute float aTone;
 uniform mat4 uCam;
 uniform mat4 uModel;
+uniform mat3 uGroundWorld;
 varying vec3 vNormal;
 varying vec2 vFacade;
+varying vec2 vWorld;
 varying float vTone;
 varying float vW;
 void main() {
-  gl_Position = uCam * (uModel * vec4(aPos, 1.0));
+  vec4 ground = uModel * vec4(aPos, 1.0);
+  gl_Position = uCam * ground;
+  vWorld = (uGroundWorld * vec3(ground.xy, 1.0)).xy;
   vNormal = aNormal;
   vFacade = aFacade;
   vTone = aTone;
@@ -74,10 +283,15 @@ uniform vec3 uFog;
 uniform vec2 uFogRange;
 uniform float uPxPerMeter;
 uniform vec3 uPlayer;
+uniform vec3 uAmbient;
+uniform vec3 uSunLight;
 varying vec3 vNormal;
 varying vec2 vFacade;
+varying vec2 vWorld;
 varying float vTone;
 varying float vW;
+${CLOUD_GLSL}
+${CLOUD_SHADOW_GLSL}
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 void main() {
   vec3 concrete = vec3(0.50, 0.49, 0.45);
@@ -171,11 +385,14 @@ void main() {
       color *= 0.8 + 0.2 * smoothstep(0.0, 0.8, vFacade.y);
     }
   }
-  float light = 0.5 + 0.5 * max(dot(normalize(vNormal), normalize(uLight)), 0.0);
-  color *= light * (1.0 - uNight * 0.72);
+  // Ciel (plus fort sur les toits) + soleil direct sous l'ombre des nuages ;
+  // la nuit garde l'ancien éclairage sombre et uniforme.
+  vec3 N = normalize(vNormal);
+  vec3 light = uAmbient * (0.8 + 0.35 * N.z) + uSunLight * max(dot(N, normalize(uLight)), 0.0) * cloudShadow(vWorld);
+  color *= mix(light, vec3(0.2), uNight);
   color += glow * vec3(1.0, 0.72, 0.36);
   float fog = clamp((vW - uFogRange.x) / (uFogRange.y - uFogRange.x), 0.0, 1.0);
-  color = mix(color, uFog, fog * 0.9);
+  color = mix(color, uFog, fog);
   // Les murs devant le survivant s'effacent autour de lui, et ceux collés à la caméra partout.
   float around = 1.0 - smoothstep(uPlayer.z * 0.65, uPlayer.z, length(gl_FragCoord.xy - uPlayer.xy));
   float before = 1.0 - smoothstep(0.95, 1.0, vW);
@@ -200,6 +417,7 @@ uniform vec4 uTint;
 uniform float uBright;
 uniform float uAlpha;
 uniform float uShadow;
+uniform vec3 uDaylight;
 varying vec2 vUv;
 void main() {
   if (uShadow > 0.5) {
@@ -209,7 +427,7 @@ void main() {
     return;
   }
   vec4 color = texture2D(uTex, vUv);
-  vec3 rgb = mix(color.rgb, uTint.rgb * max(color.r, max(color.g, color.b)), uTint.a) * uBright;
+  vec3 rgb = mix(color.rgb, uTint.rgb * max(color.r, max(color.g, color.b)), uTint.a) * uBright * uDaylight;
   float a = color.a * uAlpha;
   if (a < 0.02) discard;
   gl_FragColor = vec4(rgb * a, a);
@@ -241,6 +459,32 @@ function compile(gl, vertex, fragment) {
 function hexToVec(color) {
   const values = String(color).match(/\d+/g)?.map(Number) ?? [150, 150, 150];
   return values.slice(0, 3).map((value) => value / 255);
+}
+
+/** Inverse d'une matrice 4×4 (colonnes, comme WebGL) ; null si singulière. */
+export function invert4(m) {
+  const inv = new Float32Array(16);
+  const a = Array.from(m, Number);
+  inv[0] = a[5] * a[10] * a[15] - a[5] * a[11] * a[14] - a[9] * a[6] * a[15] + a[9] * a[7] * a[14] + a[13] * a[6] * a[11] - a[13] * a[7] * a[10];
+  inv[4] = -a[4] * a[10] * a[15] + a[4] * a[11] * a[14] + a[8] * a[6] * a[15] - a[8] * a[7] * a[14] - a[12] * a[6] * a[11] + a[12] * a[7] * a[10];
+  inv[8] = a[4] * a[9] * a[15] - a[4] * a[11] * a[13] - a[8] * a[5] * a[15] + a[8] * a[7] * a[13] + a[12] * a[5] * a[11] - a[12] * a[7] * a[9];
+  inv[12] = -a[4] * a[9] * a[14] + a[4] * a[10] * a[13] + a[8] * a[5] * a[14] - a[8] * a[6] * a[13] - a[12] * a[5] * a[10] + a[12] * a[6] * a[9];
+  inv[1] = -a[1] * a[10] * a[15] + a[1] * a[11] * a[14] + a[9] * a[2] * a[15] - a[9] * a[3] * a[14] - a[13] * a[2] * a[11] + a[13] * a[3] * a[10];
+  inv[5] = a[0] * a[10] * a[15] - a[0] * a[11] * a[14] - a[8] * a[2] * a[15] + a[8] * a[3] * a[14] + a[12] * a[2] * a[11] - a[12] * a[3] * a[10];
+  inv[9] = -a[0] * a[9] * a[15] + a[0] * a[11] * a[13] + a[8] * a[1] * a[15] - a[8] * a[3] * a[13] - a[12] * a[1] * a[11] + a[12] * a[3] * a[9];
+  inv[13] = a[0] * a[9] * a[14] - a[0] * a[10] * a[13] - a[8] * a[1] * a[14] + a[8] * a[2] * a[13] + a[12] * a[1] * a[10] - a[12] * a[2] * a[9];
+  inv[2] = a[1] * a[6] * a[15] - a[1] * a[7] * a[14] - a[5] * a[2] * a[15] + a[5] * a[3] * a[14] + a[13] * a[2] * a[7] - a[13] * a[3] * a[6];
+  inv[6] = -a[0] * a[6] * a[15] + a[0] * a[7] * a[14] + a[4] * a[2] * a[15] - a[4] * a[3] * a[14] - a[12] * a[2] * a[7] + a[12] * a[3] * a[6];
+  inv[10] = a[0] * a[5] * a[15] - a[0] * a[7] * a[13] - a[4] * a[1] * a[15] + a[4] * a[3] * a[13] + a[12] * a[1] * a[7] - a[12] * a[3] * a[5];
+  inv[14] = -a[0] * a[5] * a[14] + a[0] * a[6] * a[13] + a[4] * a[1] * a[14] - a[4] * a[2] * a[13] - a[12] * a[1] * a[6] + a[12] * a[2] * a[5];
+  inv[3] = -a[1] * a[6] * a[11] + a[1] * a[7] * a[10] + a[5] * a[2] * a[11] - a[5] * a[3] * a[10] - a[9] * a[2] * a[7] + a[9] * a[3] * a[6];
+  inv[7] = a[0] * a[6] * a[11] - a[0] * a[7] * a[10] - a[4] * a[2] * a[11] + a[4] * a[3] * a[10] + a[8] * a[2] * a[7] - a[8] * a[3] * a[6];
+  inv[11] = -a[0] * a[5] * a[11] + a[0] * a[7] * a[9] + a[4] * a[1] * a[11] - a[4] * a[3] * a[9] - a[8] * a[1] * a[7] + a[8] * a[3] * a[5];
+  inv[15] = a[0] * a[5] * a[10] - a[0] * a[6] * a[9] - a[4] * a[1] * a[10] + a[4] * a[2] * a[9] + a[8] * a[1] * a[6] - a[8] * a[2] * a[5];
+  const det = a[0] * inv[0] + a[1] * inv[4] + a[2] * inv[8] + a[3] * inv[12];
+  if (!det) return null;
+  for (let i = 0; i < 16; i += 1) inv[i] /= det;
+  return inv;
 }
 
 export const TERRAIN_COLUMNS = 56;
@@ -306,6 +550,15 @@ export class ImmersiveGL {
     this.terrain = compile(gl, TERRAIN_VS, TERRAIN_FS);
     this.buildings = compile(gl, BUILDING_VS, BUILDING_FS);
     this.sprites = compile(gl, SPRITE_VS, SPRITE_FS);
+    this.sky = compile(gl, SKY_VS, SKY_FS);
+    this.blit = compile(gl, SKY_VS, BLIT_FS);
+    this.quadBuffer = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.quadBuffer);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, 1, 1, -1, -1, 1, 1, -1, 1]), gl.STATIC_DRAW);
+    // Ciel et nuages rendus à mi-résolution puis agrandis : la marche de rayon coûte cher.
+    this.skyTexture = gl.createTexture();
+    this.skyFramebuffer = gl.createFramebuffer();
+    this.skySize = [0, 0];
     this.groundTexture = gl.createTexture();
     this.detailTexture = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, this.detailTexture);
@@ -377,7 +630,10 @@ export class ImmersiveGL {
    *   terrainKey: string, terrainGrid: () => Float32Array,
    *   buildingKey: string, buildingMesh: () => Float32Array, model: Float32Array,
  *   vehicleKey?: string, vehicleMesh?: () => Float32Array,
-   *   light: number[], night: number, fog: string, figures: any[],
+   *   light: number[], night: number, fog: string | number[], figures: any[],
+   *   atmosphere?: any, rig?: { ambient: number[], sun: number[], dir: number[] }, overcast?: number,
+   *   toWorld?: Float32Array, groundWorld?: Float32Array, cameraWorld?: number[], cloudAmbient?: number[],
+   *   wind?: number[], time?: number, flash?: number, stars?: number, daylight?: number[],
    *   pixelsPerMeter?: number, player?: number[] | null,
    *   detail?: { canvas: HTMLCanvasElement, matrix: Float32Array } | null,
    *   frameOf: (figure: any) => { image: any, sx: number, sy: number, sw: number, sh: number } | null
@@ -399,10 +655,14 @@ export class ImmersiveGL {
     gl.enable(gl.DEPTH_TEST);
     gl.depthFunc(gl.LEQUAL);
     const cam = cameraClipMatrix(camera);
-    const fog = hexToVec(scene.fog);
+    const fog = Array.isArray(scene.fog) ? scene.fog : hexToVec(scene.fog);
     // Brume du milieu du champ jusqu'au bord lointain du sol (w = 1 au survivant).
     const farW = camera.farW ?? 1 + camera.anchorY * camera.k;
-    const fogRange = [1 + (farW - 1) * 0.4, farW];
+    const atmo = scene.atmosphere;
+    const fogRange = [1 + (farW - 1) * (0.4 - 0.38 * (atmo?.fog ?? 0)), farW * (1 - 0.35 * (atmo?.fog ?? 0))];
+    gl.disable(gl.DEPTH_TEST);
+    if (atmo) this.renderSky(scene, cam, fog, width, height);
+    gl.enable(gl.DEPTH_TEST);
 
     // Sol drapé.
     gl.bindTexture(gl.TEXTURE_2D, this.groundTexture);
@@ -434,6 +694,7 @@ export class ImmersiveGL {
     gl.uniform1i(this.terrain.uniforms.uDetail, 1);
     gl.uniform1f(this.terrain.uniforms.uDetailOn, scene.detail ? 1 : 0);
     gl.uniformMatrix3fv(this.terrain.uniforms.uDetailMat, false, scene.detail?.matrix ?? new Float32Array(9));
+    this.lightUniforms(this.terrain, scene);
     gl.activeTexture(gl.TEXTURE1);
     gl.bindTexture(gl.TEXTURE_2D, this.detailTexture);
     if (scene.detail) {
@@ -475,11 +736,90 @@ export class ImmersiveGL {
       gl.uniform2fv(this.buildings.uniforms.uFogRange, fogRange);
       gl.uniform3fv(this.buildings.uniforms.uPlayer, scene.player ?? [-1e4, -1e4, 1]);
       gl.uniform1f(this.buildings.uniforms.uPxPerMeter, (scene.pixelsPerMeter ?? 1) * (camera.zoom ?? 1));
+      this.lightUniforms(this.buildings, scene);
       gl.drawArrays(gl.TRIANGLES, 0, count);
       this.unbind(this.buildings);
     }
 
     this.renderFigures(scene, cam);
+    gl.depthMask(true);
+  }
+
+  /** Éclairage (ciel, soleil, ombre des nuages) commun au sol et aux volumes. */
+  lightUniforms(info, scene) {
+    const gl = this.gl;
+    const u = info.uniforms;
+    const atmo = scene.atmosphere;
+    const rig = scene.rig ?? { ambient: [0.5, 0.5, 0.5], sun: [0.55, 0.55, 0.55], dir: scene.light };
+    gl.uniform3fv(u.uAmbient, rig.ambient);
+    gl.uniform3fv(u.uSunLight, rig.sun);
+    gl.uniform3fv(u.uSunDir, rig.dir);
+    gl.uniform1f(u.uNight, scene.night);
+    gl.uniform1f(u.uCoverage, atmo?.coverage ?? 0);
+    gl.uniform2fv(u.uWind, scene.wind ?? [0, 0]);
+    gl.uniform1f(u.uCloudMid, atmo ? (atmo.bottom + atmo.top) / 2 : 0);
+    // Ombre franche sous des nuages épars ; diffuse (déjà dans la lumière) par ciel couvert.
+    gl.uniform1f(u.uShadowStrength, atmo ? 0.75 * Math.min(1, atmo.density) * (1 - atmo.coverage * 0.6) : 0);
+    gl.uniformMatrix3fv(u.uGroundWorld, false, scene.groundWorld ?? new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1]));
+  }
+
+  /** Ciel et nuages à mi-résolution, puis recopiés sur tout l'écran (derrière le sol). */
+  renderSky(scene, cam, fog, width, height) {
+    const gl = this.gl;
+    const atmo = scene.atmosphere;
+    const inverse = invert4(cam);
+    if (!inverse) return;
+    const sw = Math.max(1, Math.ceil(width / 2));
+    const sh = Math.max(1, Math.ceil(height / 2));
+    gl.bindTexture(gl.TEXTURE_2D, this.skyTexture);
+    if (this.skySize[0] !== sw || this.skySize[1] !== sh) {
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, sw, sh, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      this.clampLinear();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.skyFramebuffer);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.skyTexture, 0);
+      this.skySize = [sw, sh];
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.skyFramebuffer);
+    gl.viewport(0, 0, sw, sh);
+    gl.disable(gl.BLEND);
+    gl.depthMask(false);
+    const info = this.sky;
+    const u = info.uniforms;
+    gl.useProgram(info.program);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.quadBuffer);
+    this.bindAttributes(info, [["aPos", 2]], 2);
+    gl.uniformMatrix4fv(u.uInvCam, false, inverse);
+    gl.uniformMatrix3fv(u.uToWorld, false, scene.toWorld);
+    gl.uniform4fv(u.uRect, [-1, -1, 1, 1]);
+    gl.uniform3fv(u.uCamPos, scene.cameraWorld);
+    gl.uniform3fv(u.uSunDir, atmo.sun);
+    gl.uniform3fv(u.uMoon, atmo.moon);
+    gl.uniform3fv(u.uSunColor, atmo.sunColor);
+    gl.uniform3fv(u.uSkyAmbient, scene.cloudAmbient);
+    gl.uniform3fv(u.uFog, fog);
+    gl.uniform1f(u.uHaze, atmo.haze);
+    gl.uniform1f(u.uOvercast, scene.overcast);
+    gl.uniform1f(u.uCoverage, atmo.coverage);
+    gl.uniform1f(u.uDensity, atmo.density);
+    gl.uniform1f(u.uBottom, atmo.bottom);
+    gl.uniform1f(u.uTop, atmo.top);
+    gl.uniform2fv(u.uWind, scene.wind ?? [0, 0]);
+    gl.uniform1f(u.uTime, scene.time ?? 0);
+    gl.uniform1f(u.uFlash, scene.flash ?? 0);
+    gl.uniform1f(u.uStars, scene.stars ?? 0);
+    gl.drawArrays(gl.TRIANGLES, 0, 6);
+    this.unbind(info);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, width, height);
+    gl.useProgram(this.blit.program);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.quadBuffer);
+    this.bindAttributes(this.blit, [["aPos", 2]], 2);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, this.skyTexture);
+    gl.uniform1i(this.blit.uniforms.uTex, 0);
+    gl.uniform2fv(this.blit.uniforms.uTexel, [1 / sw, 1 / sh]);
+    gl.drawArrays(gl.TRIANGLES, 0, 6);
+    this.unbind(this.blit);
     gl.depthMask(true);
   }
 
@@ -494,6 +834,7 @@ export class ImmersiveGL {
     gl.uniformMatrix4fv(this.sprites.uniforms.uCam, false, cam);
     gl.uniform1i(this.sprites.uniforms.uTex, 0);
     const u = this.sprites.uniforms;
+    gl.uniform3fv(u.uDaylight, scene.daylight ?? [1, 1, 1]);
     // Vers le haut de l'écran sans changer de profondeur : (gy, h) = (−cos, sin).
     const upY = -camera.cos;
     const upH = camera.sin;
