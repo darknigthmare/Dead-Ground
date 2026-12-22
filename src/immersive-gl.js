@@ -440,6 +440,9 @@ uniform float uPxPerMeter;
 uniform vec3 uPlayer;
 uniform vec3 uAmbient;
 uniform vec3 uSunLight;
+uniform vec3 uEyeModel;
+uniform vec3 uSkyZenith;
+uniform vec3 uSkyHorizon;
 varying vec3 vNormal;
 varying vec2 vFacade;
 varying vec2 vWorld;
@@ -458,9 +461,24 @@ void main() {
   base *= 0.84 + fract(vTone * 7.31) * 0.22;
   vec3 color;
   float glow = 0.0;
+  float glass = 0.0;
+  vec3 Nf = normalize(vNormal);
   if (vFacade.y < 0.0) {
-    // Toit : plus sombre, taché.
-    color = base * 0.6 * (0.86 + hash(floor(gl_FragCoord.xy / 6.0)) * 0.14);
+    float grain = hash(floor(vModel.xy * 2.0)) * 0.14;
+    if (Nf.z > 0.2 && Nf.z < 0.97) {
+      // Pan de toit : tuiles canal (terre cuite) ou ardoise, rangs et joints.
+      vec3 tile = fract(vTone * 3.7) < 0.72 ? vec3(0.55, 0.27, 0.18) : vec3(0.27, 0.28, 0.3);
+      vec2 across = normalize(vec2(-Nf.y, Nf.x) + 1e-4);
+      float row = smoothstep(0.0, 0.12, fract(vModel.z * 3.4));
+      float joint = smoothstep(0.0, 0.08, abs(fract(dot(vModel.xy, across) * 4.0) - 0.5) * 2.0);
+      color = tile * (0.72 + 0.28 * row) * (0.85 + 0.15 * joint) * (0.88 + grain);
+    } else if (Nf.z < 0.2) {
+      // Acrotère : couvertine plus claire que le mur.
+      color = base * 0.78 * (0.92 + grain * 0.5);
+    } else {
+      // Toit-terrasse : gravillons et taches.
+      color = base * 0.6 * (0.86 + grain) * (0.9 + 0.1 * hash(floor(vModel.xy * 0.4)));
+    }
   } else {
     // Façade : étages de 3,1 m, travées de 3,4 m ; le motif se fond au loin
     // (moins de quelques pixels par travée) pour éviter le moiré.
@@ -486,18 +504,21 @@ void main() {
           vec3 shutter = h < 0.1 ? vec3(0.32, 0.38, 0.3) : h < 0.2 ? vec3(0.42, 0.33, 0.24) : vec3(0.36, 0.4, 0.43);
           pattern = shutter * (0.82 + 0.18 * step(0.5, fract(f.y * 16.0)));
         } else {
-          // Vitre sombre qui reflète un peu le ciel vers le haut.
-          pattern = mix(vec3(0.07, 0.08, 0.09), vec3(0.3, 0.36, 0.42), smoothstep(0.26, 0.8, f.y) * 0.6);
+          // Vitre sombre : elle reflète le ciel et le soleil (plus bas, après l'éclairage).
+          pattern = vec3(0.05, 0.06, 0.07);
+          glass = h > 0.85 ? 0.35 : 1.0;
           if (h > 0.93) glow = uNight;
         }
       }
     }
     color = mix(wall * 0.9, pattern, detail);
     glow *= detail;
+    glass *= detail;
   }
   if (vTone < -4.5) {
     // Décor de rue : épave rouillée, épave calcinée, barrière de béton, toile de tente.
     glow = 0.0;
+    glass = 0.0;
     float rough = hash(floor(vFacade * 3.0) + vec2(vTone * 13.0, 0.0));
     if (vTone > -5.5) color = mix(vec3(0.42, 0.3, 0.2), vec3(0.3, 0.32, 0.3), step(0.6, rough));
     else if (vTone > -6.5) color = vec3(0.11, 0.1, 0.09) * (0.8 + 0.4 * rough);
@@ -509,6 +530,7 @@ void main() {
   } else if (vTone < -2.5) {
     // Fourgon : peinture kaki salie, bandeau de vitres sombres, pneus noirs.
     glow = 0.0;
+    glass = 0.0;
     if (vTone < -3.5) color = vec3(0.07, 0.07, 0.07);
     else if (vFacade.y < 0.0) color = vec3(0.28, 0.31, 0.21);
     else {
@@ -520,6 +542,7 @@ void main() {
   } else if (vTone < 0.0) {
     // Pièces de la base : bois de pieux (−1) ou tôle ondulée rouillée (−2), sans fenêtres.
     glow = 0.0;
+    glass = 0.0;
     bool wood = vTone > -1.5;
     float fine = smoothstep(2.0, 7.0, 0.3 * uPxPerMeter / max(vW, 0.01));
     if (vFacade.y < 0.0) {
@@ -554,6 +577,15 @@ void main() {
   vec3 bounce = uSunLight * max(L.z, 0.0) * vec3(0.2, 0.17, 0.13) * (1.0 - max(N.z, 0.0)) * (1.0 - smoothstep(0.0, 12.0, max(vFacade.y, 0.0)) * 0.6);
   vec3 light = (uAmbient * (0.8 + 0.35 * N.z) + bounce) * ao + uSunLight * max(dot(N, L), 0.0) * sun;
   color *= mix(light, vec3(0.2), uNight);
+  if (glass > 0.0) {
+    // Vitres : reflet du ciel (ou de la rue en contrebas) selon Fresnel, éclat du soleil.
+    vec3 V = normalize(uEyeModel - vModel);
+    vec3 R = reflect(-V, N);
+    vec3 sky = R.z > 0.0 ? mix(uSkyHorizon, uSkyZenith, sqrt(R.z)) : uSkyHorizon * 0.35;
+    float fresnel = 0.04 + 0.96 * pow(1.0 - max(dot(N, V), 0.0), 5.0);
+    color = mix(color, sky * (1.0 - uNight * 0.85), clamp(fresnel * 1.6, 0.0, 0.85) * glass);
+    color += uSunLight * pow(max(dot(R, L), 0.0), 350.0) * 3.0 * sun * glass;
+  }
   color += glow * vec3(1.0, 0.72, 0.36);
   float fog = clamp((vW - uFogRange.x) / (uFogRange.y - uFogRange.x), 0.0, 1.0);
   color = mix(color, uFog, fog);
@@ -922,7 +954,8 @@ export class ImmersiveGL {
    *   toWorld?: Float32Array, groundWorld?: Float32Array, cameraWorld?: number[], cloudAmbient?: number[],
    *   wind?: number[], time?: number, flash?: number, stars?: number, daylight?: number[],
    *   shadowKey?: string, shadowCenter?: number[],
-   *   water?: { mask: HTMLCanvasElement, key: number, waveAmp: number, rain: number, zenith: number[], horizon: number[], cloud: number[] } | null,
+   *   water?: { mask: HTMLCanvasElement, key: number } | null,
+   *   skyLook?: { zenith: number[], horizon: number[], cloud: number[], waveAmp?: number, rain?: number },
    *   pixelsPerMeter?: number, player?: number[] | null,
    *   detail?: { canvas: HTMLCanvasElement, matrix: Float32Array } | null,
    *   frameOf: (figure: any) => { image: any, sx: number, sy: number, sw: number, sh: number } | null
@@ -944,6 +977,9 @@ export class ImmersiveGL {
     gl.enable(gl.DEPTH_TEST);
     gl.depthFunc(gl.LEQUAL);
     const cam = cameraClipMatrix(camera);
+    // Œil de la caméra (pixels du sol) : centre de projection, noyau de la matrice.
+    const inverse = invert4(cam);
+    this.eye = inverse && Math.abs(inverse[11]) > 1e-9 ? [inverse[8] / inverse[11], inverse[9] / inverse[11], inverse[10] / inverse[11]] : [0, 0, 1e4];
     const fog = Array.isArray(scene.fog) ? scene.fog : hexToVec(scene.fog);
     // Brume du milieu du champ jusqu'au bord lointain du sol (w = 1 au survivant).
     const farW = camera.farW ?? 1 + camera.anchorY * camera.k;
@@ -1008,6 +1044,8 @@ export class ImmersiveGL {
     this.unbind(this.terrain);
 
     const visible = this.visibleChunks(mul4(cam, scene.model), scene.playerModel, true);
+    const toModel = invert4(scene.model);
+    const eyeModel = toModel ? [0, 1, 2].map((row) => toModel[row] * this.eye[0] + toModel[4 + row] * this.eye[1] + toModel[8 + row] * this.eye[2] + toModel[12 + row]) : [0, 0, 1e4];
     for (const { buffer, count } of [...visible, { buffer: this.vehicleBuffer, count: this.vehicleCount }]) {
       if (count <= 0) continue;
       gl.enable(gl.BLEND);
@@ -1024,6 +1062,9 @@ export class ImmersiveGL {
       gl.uniform3fv(this.buildings.uniforms.uPlayer, scene.player ?? [-1e4, -1e4, 1]);
       gl.uniform1f(this.buildings.uniforms.uPxPerMeter, (scene.pixelsPerMeter ?? 1) * (camera.zoom ?? 1));
       this.lightUniforms(this.buildings, scene);
+      gl.uniform3fv(this.buildings.uniforms.uEyeModel, eyeModel);
+      gl.uniform3fv(this.buildings.uniforms.uSkyZenith, scene.skyLook?.zenith ?? [0.4, 0.55, 0.75]);
+      gl.uniform3fv(this.buildings.uniforms.uSkyHorizon, scene.skyLook?.horizon ?? [0.7, 0.75, 0.78]);
       gl.drawArrays(gl.TRIANGLES, 0, count);
       this.unbind(this.buildings);
     }
@@ -1050,17 +1091,15 @@ export class ImmersiveGL {
     gl.activeTexture(gl.TEXTURE0);
     gl.uniform1i(u.uWater, 3);
     gl.uniform2fv(u.uWaterTexel, [1 / Math.max(1, water.mask.width), 1 / Math.max(1, water.mask.height)]);
-    // Œil de la caméra (pixels du sol) : centre de projection, noyau de la matrice.
-    const inverse = invert4(cam);
-    const eye = inverse && Math.abs(inverse[11]) > 1e-9 ? [inverse[8] / inverse[11], inverse[9] / inverse[11], inverse[10] / inverse[11]] : [0, 0, 1e4];
-    gl.uniform3fv(u.uEye, eye);
+    gl.uniform3fv(u.uEye, this.eye);
     gl.uniformMatrix3fv(u.uToWorld, false, scene.toWorld ?? new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1]));
     gl.uniform1f(u.uTime, scene.time ?? 0);
-    gl.uniform1f(u.uWaveAmp, water.waveAmp);
-    gl.uniform1f(u.uRain, water.rain);
-    gl.uniform3fv(u.uSkyZenith, water.zenith);
-    gl.uniform3fv(u.uSkyHorizon, water.horizon);
-    gl.uniform3fv(u.uCloudColor, water.cloud);
+    const look = scene.skyLook ?? { zenith: [0.4, 0.55, 0.75], horizon: [0.7, 0.75, 0.78], cloud: [0.8, 0.8, 0.8] };
+    gl.uniform3fv(u.uSkyZenith, look.zenith);
+    gl.uniform3fv(u.uSkyHorizon, look.horizon);
+    gl.uniform3fv(u.uCloudColor, look.cloud);
+    gl.uniform1f(u.uWaveAmp, look.waveAmp ?? 1);
+    gl.uniform1f(u.uRain, look.rain ?? 0);
   }
 
   /**

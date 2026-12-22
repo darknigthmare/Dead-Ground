@@ -74,7 +74,7 @@ test("triangulation en oreilles d'un polygone concave : aire conservée", () => 
 
 test("maillage 3D : murs extérieurs, toit à la hauteur réelle posé sur le relief", () => {
   const [building] = parseBuildings({ elements: [square(9, 45.7501, 4.8501, 0.0001, { height: "20" })] }, origin);
-  const mesh = buildingMesh([building], () => 170);
+  const mesh = buildingMesh([building], () => 170, { detail: false });
   const stride = 9;
   const vertices = mesh.length / stride;
   assert.equal(vertices, 4 * 6 + 6);
@@ -106,4 +106,35 @@ test("grille du relief : hauteurs échantillonnées, ombrage neutre sur terrain 
   const shades = new Set();
   for (let i = 0; i < slope.length; i += 6) shades.add(Number(slope[i + 5].toFixed(3)));
   assert.ok(Math.max(...shades) > 1.05, "un versant face à la lumière s'éclaire");
+});
+
+test("toits : pignons des maisons, acrotère et équipements des terrasses, rien sur les pièces imposées", async () => {
+  const { roofShape, roofClutter } = await import("../src/buildings.js");
+  const rect = (w, d) => [{ x: 0, y: 0 }, { x: w, y: 0 }, { x: w, y: d }, { x: 0, y: d }];
+  const house = { id: 3, footprint: rect(12, 8), center: { x: 6, y: 4 }, height: 9, base: 0, kind: "house", roof: null };
+  assert.equal(roofShape(house), "gable");
+  assert.equal(roofShape({ ...house, roof: "flat" }), "flat");
+  assert.equal(roofShape({ ...house, kind: "apartments" }), "flat");
+  assert.equal(roofShape({ ...house, kind: "yes", roof: "hipped" }), "gable");
+  assert.equal(roofShape({ ...house, tone: -1 }), null);
+  const mesh = buildingMesh([house], () => 0);
+  const stride = 9;
+  let sloped = 0;
+  let maxZ = 0;
+  for (let i = 0; i < mesh.length; i += stride) {
+    if (mesh[i + 5] > 0.3 && mesh[i + 5] < 0.95) sloped += 1;
+    maxZ = Math.max(maxZ, mesh[i + 2]);
+  }
+  assert.equal(sloped, 12, "deux pans de deux triangles");
+  assert.equal(maxZ, 9, "faîtage à la hauteur OSM");
+  const block = { id: 77, footprint: rect(30, 20), center: { x: 15, y: 10 }, height: 18, base: 0, kind: "apartments", roof: null };
+  const clutter = roofClutter(block);
+  assert.ok(clutter.length >= 2 && clutter.some((item) => item.tone === -7));
+  for (const item of clutter) for (const point of item.footprint) assert.ok(point.x > 0 && point.x < 30 && point.y > 0 && point.y < 20);
+  assert.deepEqual(roofClutter(block), clutter, "déterministe");
+  const full = buildingMesh([block], () => 0);
+  const plain = buildingMesh([block], () => 0, { detail: false });
+  assert.ok(full.length > plain.length);
+  const part = { id: -1, footprint: rect(6, 2), center: { x: 3, y: 1 }, height: 2.6, base: 0, tone: -2 };
+  assert.equal(buildingMesh([part], () => 0).length, buildingMesh([part], () => 0, { detail: false }).length);
 });

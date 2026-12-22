@@ -181,6 +181,12 @@ export function vehicleParts(state, origin) {
   for (const along of [-1.75, 1.75]) {
     for (const across of [-0.85, 0.85]) parts.push(part(-202 - parts.length, along, across, 0.72, 0.3, 0, 0.72, RUBBER));
   }
+  // Pare-chocs avant et arrière, galerie de toit et ses jerricans.
+  parts.push(part(-210, 2.68, 0, 0.18, 2.04, 0.32, 0.62, RUBBER));
+  parts.push(part(-211, -2.58, 0, 0.18, 2.04, 0.32, 0.62, RUBBER));
+  parts.push(part(-212, -0.7, 0, 3.2, 1.7, 2.35, 2.45, RUBBER));
+  parts.push(part(-213, -1.6, 0.4, 0.5, 0.35, 2.45, 2.85, PAINT));
+  parts.push(part(-214, -1.6, -0.4, 0.5, 0.35, 2.45, 2.85, PAINT));
   return parts;
 }
 
@@ -225,8 +231,16 @@ export function decorParts(decors, buildings = []) {
     const id = -1000 - parts.length;
     if (decor.kind === "car-wreck" || decor.kind === "burnt-car") {
       const tone = decor.kind === "car-wreck" ? RUST : CHAR;
-      parts.push(raised(id, decor.x, decor.y, 4.3, 1.8, 0.2, 0.95, angle, tone));
+      parts.push(raised(id, decor.x, decor.y, 4.3, 1.8, 0.32, 0.95, angle, tone));
       parts.push(raised(id - 1, decor.x - ux * 0.25, decor.y - uy * 0.25, 2.2, 1.6, 0.95, 1.42, angle, tone));
+      // Roues (une manque parfois, l'épave penche alors sur son essieu).
+      const wheels = [[1.35, 0.78], [1.35, -0.78], [-1.35, 0.78], [-1.35, -0.78]];
+      wheels.forEach(([along, across], index) => {
+        if (index === Math.floor(Math.abs(decor.rotation * 10)) % 6) return;
+        const wx = decor.x + ux * along - uy * across;
+        const wy = decor.y + uy * along + ux * across;
+        parts.push(raised(id - 2 - index, wx, wy, 0.62, 0.22, 0, 0.62, angle, RUBBER));
+      });
     } else if (decor.kind === "barricade") {
       for (const step of [-2.1, 0, 2.1]) parts.push(raised(id, decor.x + ux * step, decor.y + uy * step, 2, 0.6, 0, 0.9, angle, CONCRETE));
     } else if (decor.kind === "tent") {

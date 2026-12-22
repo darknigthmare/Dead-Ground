@@ -713,7 +713,7 @@ export class FallbackMapAdapter {
         ...(buildings?.tiles ?? []).map((tile) => ({
           key: `tile|${tile.key}|${tile.version}|${meshOrigin.lat},${meshOrigin.lng}|${elevationVersion}`,
           mesh: () => buildingMesh(tile.list, groundAt),
-          lod: () => buildingMesh(lodBuildings(tile.list), groundAt)
+          lod: () => buildingMesh(lodBuildings(tile.list), groundAt, { detail: false })
         })),
         {
           key: `local|${buildings?.version ?? 0}|${this.waterTilesVersion ?? 0}|${meshOrigin.lat},${meshOrigin.lng}|${baseKey(state.base)}|${state.seed ?? 0},${state.pois.length}|${state.pois.filter((poi) => poi.outpost).map((poi) => poi.id).join(",")}|${elevationVersion}`,
@@ -750,7 +750,9 @@ export class FallbackMapAdapter {
       stars: Math.max(0, (darkness - 0.3) / 0.7) * (1 - overcast),
       daylight,
       // Eau : masque du grand sol (mer, rivières, bassins) et reflets selon le temps.
-      water: this.waterCanvas && this.waterVersion ? { mask: this.waterCanvas, key: this.waterVersion, ...waterLook(atmosphere) } : null,
+      water: this.waterCanvas && this.waterVersion ? { mask: this.waterCanvas, key: this.waterVersion } : null,
+      // Ciel reflété par l'eau et les vitres, houle et pluie.
+      skyLook: waterLook(atmosphere),
       // Carte d'ombre centrée sur le survivant (repère des volumes, pas de 40 m).
       ...this.shadowFrame(meshOrigin, reference, sun),
       figures: [...billboards, ...scene.decor],

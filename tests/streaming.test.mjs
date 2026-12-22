@@ -88,7 +88,7 @@ test("élimination : un morceau derrière la caméra ou hors champ n'est pas des
   // Très loin sur le côté.
   assert.equal(chunkVisible(m, [50000, -300, 0, 50100, -200, 30]), false);
   assert.equal(chunkVisible(m, meshBounds(new Float32Array(0))), false);
-  const bounds = meshBounds(buildingMesh([{ id: 1, footprint: [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 6 }, { x: 0, y: 6 }], center: { x: 5, y: 3 }, height: 12, base: 0 }], () => 100));
+  const bounds = meshBounds(buildingMesh([{ id: 1, footprint: [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 6 }, { x: 0, y: 6 }], center: { x: 5, y: 3 }, height: 12, base: 0 }], () => 100, { detail: false }));
   assert.deepEqual(bounds, [0, 0, 100, 10, 6, 112]);
   assert.equal(boundsDistance(bounds, [5, 3]), 0);
   assert.equal(boundsDistance(bounds, [13, 10]), 5);

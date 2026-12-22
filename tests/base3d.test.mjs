@@ -55,9 +55,13 @@ test("fourgon 3D : garé une fois réparé, sous le survivant quand il conduit, 
   const { vehicleParts, vehicleKey, PAINT, RUBBER } = await import("../src/base3d.js");
   assert.deepEqual(vehicleParts({ vehicle: { repaired: false, pos } }, pos), []);
   const parked = vehicleParts({ vehicle: { repaired: true, active: false, pos, heading: 0 } }, pos);
-  assert.equal(parked.length, 6);
-  assert.equal(parked.filter((part) => part.tone === PAINT).length, 1);
-  assert.equal(parked.filter((part) => part.tone === RUBBER).length, 4);
+  assert.equal(parked.length, 11);
+  assert.equal(parked.filter((part) => part.tone === PAINT).length, 3, "caisse et deux jerricans");
+  assert.equal(parked.filter((part) => part.tone === RUBBER && part.base === 0).length, 4, "quatre roues au sol");
+  // Pare-chocs aux deux bouts, galerie posée sur le toit.
+  const ends = parked.filter((part) => part.id === -210 || part.id === -211).map((part) => part.center.y);
+  assert.ok(Math.max(...ends) > 2.5 && Math.min(...ends) < -2.4);
+  assert.equal(parked.find((part) => part.id === -212).base, 2.35);
   // Cap nord : la cabine est devant (au nord) de la caisse.
   assert.ok(parked[1].center.y > parked[0].center.y + 2 && Math.abs(parked[1].center.x) < 1e-9);
   const east = vehicleParts({ vehicle: { repaired: true, active: false, pos, heading: Math.PI / 2 } }, pos);
