@@ -23,6 +23,16 @@ import {
   isNight
 } from "./geo.js";
 import { portraitForSurvivor, VISUAL_ASSETS } from "./visuals.js";
+import { BESTIARY_ART, DIFFICULTY_ART, eventArtForNotice, ICON_ART, iconMarkup, LOADING_ART, MAP_ART, PANEL_ART, PROP_ART, TUTORIAL_ART } from "./art.js";
+
+function panelBanner(src) {
+  return `<div class="mission-visual-banner" aria-hidden="true"><img src="${src}" alt="" width="960" height="640" loading="lazy" decoding="async" /></div>`;
+}
+
+function poiIconMarkup(poi, config) {
+  if (poi.nest?.active) return iconMarkup(ICON_ART.missions.nest, "⌬");
+  return iconMarkup(PROP_ART[poi.type], poi.outpost ? "⌂" : config.icon);
+}
 
 export class GameUI {
   constructor(root, callbacks = {}) {
@@ -50,6 +60,7 @@ export class GameUI {
       <main id="game-shell" class="game-shell" data-phase="setup">
         <div id="map-root" class="map-root" role="region" aria-label="Carte du monde"></div>
         <div id="map-atmosphere" class="map-atmosphere" aria-hidden="true"></div>
+        <div id="hurt-overlay" class="hurt-overlay" aria-hidden="true"></div>
         <div class="screen-noise" aria-hidden="true"></div>
 
         <div id="provider-badge" class="provider-badge">
@@ -75,12 +86,12 @@ export class GameUI {
             <form id="location-search-form" class="search-row">
               <label class="sr-only" for="location-search">Adresse ou ville</label>
               <input id="location-search" type="search" autocomplete="street-address" placeholder="Ville, adresse, lieu…" />
-              <button class="icon-button" type="submit" aria-label="Rechercher">⌕</button>
+              <button class="icon-button" type="submit" aria-label="Rechercher">${iconMarkup(ICON_ART.ui.search, "⌕")}</button>
             </form>
             <div class="coordinate-card">
               <div><span>LAT</span><strong id="selected-lat">—</strong></div>
               <div><span>LNG</span><strong id="selected-lng">—</strong></div>
-              <button id="locate-me" class="secondary-button compact" type="button">◎ Ma position</button>
+              <button id="locate-me" class="secondary-button compact" type="button">${iconMarkup(ICON_ART.ui.locate, "◎ ")}Ma position</button>
             </div>
           </div>
 
@@ -92,6 +103,7 @@ export class GameUI {
             <div class="difficulty-grid" role="radiogroup" aria-label="Difficulté">
               ${Object.values(DIFFICULTIES).map((difficulty) => `
                 <button class="difficulty-card ${difficulty.id === "normal" ? "selected" : ""}" type="button" data-difficulty="${difficulty.id}" role="radio" aria-checked="${difficulty.id === "normal"}">
+                  <span class="difficulty-art" aria-hidden="true"><img src="${DIFFICULTY_ART[difficulty.id]}" alt="" width="720" height="480" loading="lazy" decoding="async" /></span>
                   <strong>${escapeHtml(difficulty.label)}</strong>
                   <small>${escapeHtml(difficulty.description)}</small>
                 </button>
@@ -104,7 +116,7 @@ export class GameUI {
           <div class="setup-actions">
             <button id="start-game" class="primary-button" type="button"><span>Établir la base</span><b>→</b></button>
             <button id="continue-game" class="secondary-button" type="button" hidden>Continuer la sauvegarde</button>
-            <button id="open-settings" class="text-button" type="button">⚙ Paramètres Google Maps</button>
+            <button id="open-settings" class="text-button" type="button">${iconMarkup(ICON_ART.ui.settings, "⚙ ")}Paramètres Google Maps</button>
             <nav class="legal-links" aria-label="Informations légales">
               <a href="./privacy.html">Confidentialité</a>
               <a href="./terms.html">Conditions d’utilisation</a>
@@ -122,8 +134,9 @@ export class GameUI {
             <span id="weather-icon">☀</span><div><small>MÉTÉO</small><strong id="weather-label">Ciel clair</strong></div>
           </div>
           <div class="hud-tools hud-card">
-            <button type="button" data-action="toggle-sound" class="hud-icon" aria-label="Activer ou couper le son">◖</button>
-            <button type="button" data-action="pause" class="hud-icon" aria-label="Mettre en pause">Ⅱ</button>
+            <button type="button" data-action="toggle-sound" class="hud-icon" aria-label="Activer ou couper le son"><img class="art-icon sound-on" src="${ICON_ART.ui["sound-on"]}" alt="" width="96" height="96" decoding="async" /><img class="art-icon sound-off" src="${ICON_ART.ui["sound-off"]}" alt="" width="96" height="96" decoding="async" /></button>
+            <button type="button" data-action="toggle-view" class="hud-icon view-toggle" aria-pressed="false" aria-label="Vue immersive" title="Vue immersive (C)"><span aria-hidden="true">3D</span></button>
+            <button type="button" data-action="pause" class="hud-icon" aria-label="Mettre en pause">${iconMarkup(ICON_ART.ui.pause, "Ⅱ")}</button>
           </div>
         </header>
 
@@ -147,25 +160,25 @@ export class GameUI {
             <div><span>SURVIVANT</span><strong id="player-status-label">OPÉRATIONNEL</strong></div>
             <span id="distance-home" class="distance-chip">BASE</span>
           </div>
-          <div class="vital-row"><span>VIE</span><div class="meter"><i id="health-meter"></i></div><b id="health-value">100</b></div>
-          <div class="vital-row"><span>END</span><div class="meter stamina"><i id="stamina-meter"></i></div><b id="stamina-value">100</b></div>
-          <div class="vital-row infection-row"><span>INF</span><div class="meter infection"><i id="infection-meter"></i></div><b id="infection-value">0</b></div>
+          <div class="vital-row"><span>${iconMarkup(ICON_ART.vitals.health, "")}VIE</span><div class="meter"><i id="health-meter"></i></div><b id="health-value">100</b></div>
+          <div class="vital-row"><span>${iconMarkup(ICON_ART.vitals.stamina, "")}END</span><div class="meter stamina"><i id="stamina-meter"></i></div><b id="stamina-value">100</b></div>
+          <div class="vital-row infection-row"><span>${iconMarkup(ICON_ART.vitals.infection, "")}INF</span><div class="meter infection"><i id="infection-meter"></i></div><b id="infection-value">0</b></div>
           <div id="condition-chips" class="condition-chips"></div>
           <div class="signal-grid">
-            <div><span>BRUIT</span><b id="noise-value">0</b></div>
-            <div><span>MENACE</span><b id="threat-value">0</b></div>
-            <div><span>INFECTÉS</span><b id="zombie-value">0</b></div>
+            <div>${iconMarkup(ICON_ART.vitals.noise, "")}<span>BRUIT</span><b id="noise-value">0</b></div>
+            <div>${iconMarkup(ICON_ART.vitals.threat, "")}<span>MENACE</span><b id="threat-value">0</b></div>
+            <div>${iconMarkup(ICON_ART.vitals.infected, "")}<span>INFECTÉS</span><b id="zombie-value">0</b></div>
           </div>
         </section>
 
         <section id="action-dock" class="action-dock hud-card game-only" aria-label="Actions">
-          <button type="button" data-action="fire"><span>◉</span><b>TIRER</b><small>Espace</small></button>
-          <button type="button" data-action="melee"><span>⌁</span><b>FRAPPER</b><small>F</small></button>
-          <button type="button" data-action="heal"><span>✚</span><b>SOIGNER</b><small>1</small></button>
-          <button type="button" data-action="antidote"><span>⌬</span><b>ANTIDOTE</b><small>2</small></button>
-          <button id="sprint-button" type="button" data-action="sprint"><span>»</span><b>SPRINT</b><small>Shift</small></button>
-          <button id="auto-fire-button" class="active" type="button" data-action="auto-fire"><span>⌖</span><b>AUTO</b><small>A</small></button>
-          <button type="button" data-action="return-base"><span>⌂</span><b>RETOUR</b><small>R</small></button>
+          <button type="button" data-action="fire"><span aria-hidden="true">${iconMarkup(ICON_ART.actions.fire, "◉")}</span><b>TIRER</b><small>Espace</small></button>
+          <button type="button" data-action="melee"><span aria-hidden="true">${iconMarkup(ICON_ART.actions.melee, "⌁")}</span><b>FRAPPER</b><small>F</small></button>
+          <button type="button" data-action="heal"><span aria-hidden="true">${iconMarkup(ICON_ART.actions.heal, "✚")}</span><b>SOIGNER</b><small>1</small></button>
+          <button type="button" data-action="antidote"><span aria-hidden="true">${iconMarkup(ICON_ART.actions.antidote, "⌬")}</span><b>ANTIDOTE</b><small>2</small></button>
+          <button id="sprint-button" type="button" data-action="sprint"><span aria-hidden="true">${iconMarkup(ICON_ART.actions.sprint, "»")}</span><b>SPRINT</b><small>Shift</small></button>
+          <button id="auto-fire-button" class="active" type="button" data-action="auto-fire"><span aria-hidden="true">${iconMarkup(ICON_ART.actions.auto, "⌖")}</span><b>AUTO</b><small>A</small></button>
+          <button type="button" data-action="return-base"><span aria-hidden="true">${iconMarkup(ICON_ART.actions.return, "⌂")}</span><b>RETOUR</b><small>R</small></button>
         </section>
 
         <section id="poi-card" class="poi-card glass-panel game-only" hidden></section>
@@ -174,6 +187,7 @@ export class GameUI {
 
         <div id="tutorial-modal" class="modal-backdrop game-only" hidden>
           <section class="modal-card tutorial-card" role="dialog" aria-modal="true" aria-labelledby="tutorial-title">
+            <div class="tutorial-art" aria-hidden="true"><img id="tutorial-art" alt="" width="720" height="480" decoding="async" /></div>
             <span class="modal-kicker">PROTOCOLE DE SURVIE</span>
             <h2 id="tutorial-title"></h2>
             <p id="tutorial-body"></p>
@@ -191,7 +205,7 @@ export class GameUI {
             <h2 id="pause-title">Pause tactique</h2>
             <p>La simulation et les vagues sont arrêtées.</p>
             <div class="modal-menu">
-              <button type="button" data-action="resume" class="primary-button">Reprendre</button>
+              <button type="button" data-action="resume" class="primary-button">${iconMarkup(ICON_ART.ui.play, "")}Reprendre</button>
               <button type="button" data-action="export-save" class="secondary-button">Exporter la sauvegarde</button>
               <label class="secondary-button file-button">Importer une sauvegarde<input id="import-save-input" type="file" accept="application/json" hidden /></label>
               <button type="button" data-action="settings" class="secondary-button">Paramètres</button>
@@ -212,7 +226,8 @@ export class GameUI {
             <p class="field-help">La clé reste dans ce navigateur. Elle doit autoriser Maps JavaScript API, Places API (New) et, pour la recherche d’adresse, Geocoding API. Restreignez-la à vos domaines.</p>
             <label class="toggle-row"><input id="sound-setting" type="checkbox" /><span>Effets sonores procéduraux</span></label>
             <label class="toggle-row"><input id="motion-setting" type="checkbox" /><span>Réduire les animations</span></label>
-            <div class="provider-note strong">Sans clé valide, le jeu utilise automatiquement son terrain procédural de secours.</div>
+            <label class="toggle-row"><input id="osm-setting" type="checkbox" /><span>Carte OpenStreetMap sans clé (tuiles, adresses Nominatim, lieux Overpass)</span></label>
+            <div class="provider-note strong">Sans clé Google, le jeu utilise OpenStreetMap ; hors ligne ou si l’option est coupée, il bascule sur son terrain procédural de secours.</div>
             <nav class="legal-links" aria-label="Informations légales et Google Maps">
               <a href="./privacy.html">Confidentialité</a>
               <a href="./terms.html">Conditions d’utilisation</a>
@@ -427,6 +442,7 @@ export class GameUI {
       "build-beacon": () => this.callbacks.buildBeacon?.(),
       "call-evacuation": () => this.callbacks.callEvacuation?.(),
       "toggle-sound": () => this.callbacks.toggleSound?.(),
+      "toggle-view": () => this.callbacks.toggleView?.(),
       "next-tutorial": () => this.callbacks.nextTutorial?.(),
       "skip-tutorial": () => this.callbacks.skipTutorial?.(),
       "export-save": () => this.callbacks.exportSave?.(),
@@ -555,6 +571,8 @@ export class GameUI {
     const note = this.root.querySelector("#map-provider-note");
     if (status.provider === "google") {
       note.innerHTML = `<strong>IMAGERIE SATELLITE ACTIVE</strong><span>Les éléments du jeu sont synchronisés à la carte réelle.</span>`;
+    } else if (status.provider === "osm") {
+      note.innerHTML = `<strong>OPENSTREETMAP ACTIF</strong><span>Rues réelles, recherche d’adresse et lieux réels sans clé. Le terrain de secours prend le relais hors ligne.</span>`;
     } else {
       note.innerHTML = `<strong>MODE DE SECOURS ACTIF</strong><span>Ajoutez une clé Google Maps pour afficher les photos satellite.</span>`;
     }
@@ -568,6 +586,7 @@ export class GameUI {
     this.root.querySelector("#google-key-input").value = settings.googleMapsApiKey ?? "";
     this.root.querySelector("#sound-setting").checked = settings.soundEnabled !== false;
     this.root.querySelector("#motion-setting").checked = settings.reducedMotion === true;
+    this.root.querySelector("#osm-setting").checked = settings.openStreetMap !== false;
     this.shell.classList.toggle("reduce-motion", settings.reducedMotion === true);
   }
 
@@ -590,7 +609,12 @@ export class GameUI {
     this.shell.classList.toggle("night-active", night);
     for (const id of Object.keys(WEATHER_TYPES)) this.shell.classList.toggle(`weather-${id}`, state.weather?.type === id);
     const weather = WEATHER_TYPES[state.weather?.type] ?? WEATHER_TYPES.clear;
-    this.root.querySelector("#weather-icon").textContent = weather.icon;
+    const weatherIcon = this.root.querySelector("#weather-icon");
+    const weatherKey = WEATHER_TYPES[state.weather?.type] ? state.weather.type : "clear";
+    if (weatherIcon.dataset.weather !== weatherKey) {
+      weatherIcon.dataset.weather = weatherKey;
+      weatherIcon.innerHTML = iconMarkup(ICON_ART.weather[weatherKey], weather.icon);
+    }
     this.root.querySelector("#weather-label").textContent = weather.label;
     const weatherSummary = `${weather.label}. ${weather.description} Encore ${Math.max(1, Math.round(state.weather?.remainingMinutes ?? 0))} minutes de jeu.`;
     this.root.querySelector("#weather-card").title = weatherSummary;
@@ -598,6 +622,11 @@ export class GameUI {
     const soundButton = this.root.querySelector('[data-action="toggle-sound"]');
     soundButton.setAttribute("aria-pressed", String(settings.soundEnabled !== false));
     soundButton.setAttribute("aria-label", settings.soundEnabled === false ? "Activer le son" : "Couper le son");
+    const viewButton = this.root.querySelector('[data-action="toggle-view"]');
+    const immersive = settings.immersiveView === true && this.shell.dataset.mapProvider !== "google";
+    viewButton.setAttribute("aria-pressed", String(immersive));
+    viewButton.setAttribute("aria-label", immersive ? "Revenir à la vue carte" : "Passer en vue immersive");
+    viewButton.firstElementChild.textContent = immersive ? "2D" : "3D";
 
     this.renderResources(state.resources);
     this.renderVitals(state);
@@ -622,15 +651,34 @@ export class GameUI {
 
   renderResources(resources) {
     const strip = this.root.querySelector("#resource-strip");
+    const key = Object.keys(RESOURCE_META).map((id) => Math.floor(resources[id] ?? 0)).join("|");
+    if (strip.dataset.key === key) return;
+    strip.dataset.key = key;
     strip.innerHTML = Object.entries(RESOURCE_META).map(([id, meta]) => `
       <div class="resource-item" role="group" aria-label="${escapeHtml(meta.label)} : ${Math.floor(resources[id] ?? 0)}" title="${escapeHtml(meta.label)}">
-        <span aria-hidden="true">${meta.icon}</span><b>${Math.floor(resources[id] ?? 0)}</b><small>${escapeHtml(meta.label)}</small>
+        <span aria-hidden="true">${iconMarkup(ICON_ART.resources[id], meta.icon)}</span><b>${Math.floor(resources[id] ?? 0)}</b><small>${escapeHtml(meta.label)}</small>
       </div>
     `).join("");
   }
 
   renderVitals(state) {
     const player = state.player;
+    const hurt = this.root.querySelector("#hurt-overlay");
+    if (hurt) {
+      // Voile rouge : permanent sous 35 % de vie, éclair bref à chaque blessure.
+      const ratio = player.health / Math.max(1, player.maxHealth);
+      const low = Math.max(0, Math.min(1, (0.35 - ratio) / 0.35));
+      const hit = this.lastHealth !== undefined && player.health < this.lastHealth - 0.5;
+      this.lastHealth = player.health;
+      if (hit) this.hurtFlashUntil = performance.now() + 260;
+      const flash = (this.hurtFlashUntil ?? 0) > performance.now() ? 0.55 : 0;
+      const level = Math.max(low * 0.75, flash).toFixed(2);
+      if (hurt.dataset.level !== level) {
+        hurt.dataset.level = level;
+        hurt.style.setProperty("--hurt", level);
+        hurt.classList.toggle("critical", low > 0.4);
+      }
+    }
     setMeter(this.root.querySelector("#health-meter"), player.health / player.maxHealth);
     setMeter(this.root.querySelector("#stamina-meter"), player.stamina / player.maxStamina);
     setMeter(this.root.querySelector("#infection-meter"), player.infection / 100);
@@ -647,14 +695,19 @@ export class GameUI {
         ? "AVANT-POSTE"
         : formatDistance(distance);
     const conditions = [];
-    if (player.bleeding) conditions.push('<span class="danger">SAIGNEMENT</span>');
-    if (player.injury === "sprain") conditions.push('<span class="warning">ENTORSE</span>');
-    if (player.injury === "fracture") conditions.push('<span class="danger">FRACTURE</span>');
-    if (state.vehicle.active) conditions.push(`<span class="vehicle">▰ FOURGON ${Math.ceil(state.vehicle.condition)}%</span>`);
+    if (player.bleeding) conditions.push(`<span class="danger">${iconMarkup(ICON_ART.conditions.bleeding, "")}SAIGNEMENT</span>`);
+    if (player.injury === "sprain") conditions.push(`<span class="warning">${iconMarkup(ICON_ART.conditions.sprain, "")}ENTORSE</span>`);
+    if (player.injury === "fracture") conditions.push(`<span class="danger">${iconMarkup(ICON_ART.conditions.fracture, "")}FRACTURE</span>`);
+    if (state.vehicle.active) conditions.push(`<span class="vehicle">${iconMarkup(ICON_ART.conditions.vehicle, "▰ ")}FOURGON ${Math.ceil(state.vehicle.condition)}%</span>`);
     else if (state.vehicle.repaired) {
-      conditions.push(`<span class="vehicle">▰ FOURGON GARÉ · ${formatDistance(distanceMeters(player.pos, state.vehicle.pos))}</span>`);
+      conditions.push(`<span class="vehicle">${iconMarkup(ICON_ART.conditions.vehicle, "▰ ")}FOURGON GARÉ · ${formatDistance(distanceMeters(player.pos, state.vehicle.pos))}</span>`);
     }
-    this.root.querySelector("#condition-chips").innerHTML = conditions.join("");
+    const chips = this.root.querySelector("#condition-chips");
+    const chipsHtml = conditions.join("");
+    if (chips.dataset.key !== chipsHtml) {
+      chips.dataset.key = chipsHtml;
+      chips.innerHTML = chipsHtml;
+    }
     this.root.querySelector("#player-status-label").textContent =
       player.infection >= 75 ? "CONTAMINÉ" :
       player.health < 25 ? "CRITIQUE" :
@@ -714,7 +767,7 @@ export class GameUI {
 
     card.innerHTML = `
       <button class="close-card" type="button" data-action="clear-poi" aria-label="Fermer">×</button>
-      <span class="poi-icon">${poi.outpost ? "⌂" : poi.nest?.active ? "⌬" : config.icon}</span>
+      <span class="poi-icon" aria-hidden="true">${poiIconMarkup(poi, config)}</span>
       <div class="poi-copy">
         <small>${poi.looted ? "ZONE SÉCURISÉE" : "OBJECTIF D’EXPÉDITION"}</small>
         <strong>${escapeHtml(poi.name)}</strong>
@@ -806,7 +859,12 @@ export class GameUI {
     const type = String(notification.type ?? "info").replace(/[^a-z0-9_-]/gi, "");
     const title = String(notification.title ?? "");
     const text = String(notification.text ?? "");
-    const className = `notification ${type || "info"}`;
+    const art = eventArtForNotice(title);
+    const className = `notification ${type || "info"}${art ? " has-art" : ""}`;
+    if (element.dataset.art !== (art ?? "")) {
+      element.dataset.art = art ?? "";
+      element.style?.setProperty?.("--notice-art", art ? `url("${art}")` : "none");
+    }
     if (element.className !== className) element.className = className;
     const strong = element.querySelector("strong");
     const small = element.querySelector("small");
@@ -827,6 +885,9 @@ export class GameUI {
     const wasHidden = modal.hidden;
     const step = TUTORIAL_STEPS[Math.min(state.tutorialIndex, TUTORIAL_STEPS.length - 1)];
     modal.hidden = false;
+    const tutorialArt = this.root.querySelector("#tutorial-art");
+    const tutorialSrc = TUTORIAL_ART[state.tutorialIndex] ?? TUTORIAL_ART[0];
+    if (tutorialArt && tutorialArt.getAttribute("src") !== tutorialSrc) tutorialArt.setAttribute("src", tutorialSrc);
     this.root.querySelector("#tutorial-title").textContent = step.title;
     this.root.querySelector("#tutorial-body").textContent = step.body;
     this.root.querySelector("#tutorial-progress").innerHTML = TUTORIAL_STEPS.map((_, index) => `<i class="${index <= state.tutorialIndex ? "active" : ""}"></i>`).join("");
@@ -955,10 +1016,11 @@ export class GameUI {
       </section>
       <section class="base-overview">
         <div class="panel-title"><div><small>CENTRE DE COMMANDEMENT</small><h2>Position fortifiée</h2></div><span>${base.survivors} survivants</span></div>
+        ${panelBanner(PANEL_ART.base)}
         <div class="base-stat"><span>Structure</span><div class="meter"><i style="width:${baseRatio * 100}%"></i></div><b>${Math.ceil(base.health)}/${base.maxHealth}</b></div>
         <div class="base-stat"><span>Palissade</span><div class="meter wall"><i style="width:${wallRatio * 100}%"></i></div><b>${base.wallMaxHealth > 0 ? `${Math.ceil(base.wallHealth)}/${base.wallMaxHealth}` : "ABSENTE"}</b></div>
         <div class="base-stat"><span>Moral</span><div class="meter morale"><i style="width:${base.morale}%"></i></div><b>${Math.round(base.morale)}%</b></div>
-        <div class="base-badges"><span class="${base.generatorOnline ? "online" : ""}">ϟ ${base.generatorOnline ? "Générateur actif" : "Générateur hors ligne"}</span><span>◇ ${base.traps} piège(s)</span><span>⌂ ${state.pois.filter((poi) => poi.outpost).length} avant-poste(s)</span></div>
+        <div class="base-badges"><span class="${base.generatorOnline ? "online" : ""}">${iconMarkup(ICON_ART.structures.generator, "ϟ")} ${base.generatorOnline ? "Générateur actif" : "Générateur hors ligne"}</span><span>${iconMarkup(ICON_ART.recipes.trap, "◇")} ${base.traps} piège(s)</span><span>${iconMarkup(MAP_ART.outpost, "⌂")} ${state.pois.filter((poi) => poi.outpost).length} avant-poste(s)</span></div>
         <div class="repair-row">
           <button type="button" data-action="repair-wall" class="secondary-button compact" ${!base.wallMaxHealth || base.wallHealth >= base.wallMaxHealth || !state.player.atBase ? "disabled" : ""}>Réparer palissade</button>
           <button type="button" data-action="repair-base" class="secondary-button compact" ${base.health >= base.maxHealth || !state.player.atBase ? "disabled" : ""}>Réparer centre</button>
@@ -976,7 +1038,7 @@ export class GameUI {
           const affordable = cost ? canAfford(state.resources, cost) : false;
           return `
             <article class="structure-card ${maxed ? "maxed" : ""}">
-              <span class="structure-icon">${definition.icon}</span>
+              <span class="structure-icon" aria-hidden="true">${iconMarkup(ICON_ART.structures[id], definition.icon)}</span>
               <div class="structure-copy"><strong>${escapeHtml(definition.label)}</strong><small>${escapeHtml(definition.description)}</small><div class="level-pips">${Array.from({ length: definition.maxLevel }, (_, index) => `<i class="${index < level ? "active" : ""}"></i>`).join("")}</div></div>
               <div class="structure-action">
                 ${maxed ? `<b>MAX</b>` : `<small>${formatCost(cost)}</small><button type="button" data-structure-id="${id}" ${!state.player.atBase || !affordable ? "disabled" : ""}>NIV. ${level + 1}</button>`}
@@ -1007,6 +1069,7 @@ export class GameUI {
     const radioRange = 1450 + state.base.structures.radio * 350 + scouts * 90 + (state.research.unlocked.includes("radioNetwork") ? 320 : 0);
     this.panelContent.innerHTML = `
       <div class="panel-title"><div><small>CARTE TACTIQUE</small><h2>Expéditions</h2></div><span>${pois.filter((poi) => !poi.looted || poi.nest?.active).length} zones actives · ${state.pois.filter((poi) => poi.realPlace).length} réelles</span></div>
+      ${panelBanner(state.pois.some((poi) => poi.nest?.active) ? PANEL_ART.threat : PANEL_ART.outposts)}
       <div class="expedition-summary"><span>Portée radio</span><b>${formatDistance(radioRange)}</b><span>Butins</span><b>${state.locationsLooted}</b><span>Nids</span><b>${state.pois.filter((poi) => poi.nest?.active).length}</b><span>Avant-postes</span><b>${state.pois.filter((poi) => poi.outpost).length}</b></div>
       <div class="expedition-list">
         ${pois.map((poi) => {
@@ -1015,7 +1078,7 @@ export class GameUI {
           const status = poi.nest?.active ? `NID ${poi.nest.strength}` : poi.outpost ? "AVANT-POSTE" : poi.missionMarker ? "MISSION" : poi.campaignSignalPart && !poi.signalPartCollected ? "SIGNAL" : poi.looted ? "VIDE" : "BUTIN";
           return `
             <article class="expedition-card ${poi.id === state.selectedPoiId ? "selected" : ""} ${poi.looted ? "looted" : ""} ${poi.nest?.active ? "nest" : ""} ${poi.outpost ? "outpost" : ""}" data-poi-id="${poi.id}">
-              <span class="expedition-icon">${poi.outpost ? "⌂" : poi.nest?.active ? "⌬" : poi.looted ? "✓" : config.icon}</span>
+              <span class="expedition-icon" aria-hidden="true">${poi.looted && !poi.outpost && !poi.nest?.active ? "✓" : poiIconMarkup(poi, config)}</span>
               <div><strong>${escapeHtml(poi.name)}</strong><small>${formatDistance(distance)} · ${"◆".repeat(poi.danger)}${"◇".repeat(5 - poi.danger)}${poi.realPlace ? " · RÉEL" : ""}</small><em>${status}</em></div>
               <button type="button" data-poi-id="${poi.id}" data-command="travel">PARTIR</button>
             </article>
@@ -1029,13 +1092,14 @@ export class GameUI {
     const roleCounts = Object.fromEntries(Object.keys(SURVIVOR_ROLES).map((id) => [id, state.base.roster.filter((survivor) => survivor.role === id).length]));
     this.panelContent.innerHTML = `
       <div class="panel-title"><div><small>COMMUNAUTÉ</small><h2>Survivants & affectations</h2></div><span>${state.base.roster.length} personnes</span></div>
-      <div class="role-summary">${Object.entries(SURVIVOR_ROLES).filter(([id]) => id !== "idle").map(([id, role]) => `<span title="${escapeHtml(role.description)}">${role.icon} ${roleCounts[id] ?? 0}</span>`).join("")}</div>
+      ${panelBanner(PANEL_ART.community)}
+      <div class="role-summary">${Object.entries(SURVIVOR_ROLES).filter(([id]) => id !== "idle").map(([id, role]) => `<span title="${escapeHtml(role.description)}"><i aria-hidden="true">${iconMarkup(ICON_ART.roles[id], role.icon)}</i> ${roleCounts[id] ?? 0}</span>`).join("")}</div>
       <p class="panel-description">Les rôles modifient directement défense, soins, coûts, exploration et production. Les affectations se changent uniquement à la base.</p>
       <div class="survivor-list">
         ${state.base.roster.map((survivor) => {
           const role = SURVIVOR_ROLES[survivor.role] ?? SURVIVOR_ROLES.idle;
           return `<article class="survivor-card ${survivor.injured ? "injured" : ""}">
-            <div class="survivor-avatar" aria-hidden="true"><img src="${portraitForSurvivor(survivor.id)}" alt="" width="320" height="320" loading="lazy" decoding="async" /><span>${role.icon}</span></div>
+            <div class="survivor-avatar" aria-hidden="true"><img src="${portraitForSurvivor(survivor.id)}" alt="" width="320" height="320" loading="lazy" decoding="async" /><span>${iconMarkup(ICON_ART.roles[survivor.role], role.icon)}</span></div>
             <div class="survivor-copy"><strong>${escapeHtml(survivor.name)}</strong><small>Arrivé jour ${survivor.joinedDay} · Moral ${Math.round(survivor.morale)}%</small><div class="mini-meter"><i style="width:${survivor.health}%"></i></div></div>
             <select data-survivor-role="${survivor.id}" aria-label="Rôle de ${escapeHtml(survivor.name)}" ${!state.player.atBase ? "disabled" : ""}>
               ${Object.entries(SURVIVOR_ROLES).map(([id, definition]) => `<option value="${id}" ${id === survivor.role ? "selected" : ""}>${definition.icon} ${escapeHtml(definition.label)}</option>`).join("")}
@@ -1070,11 +1134,12 @@ export class GameUI {
       );
     this.panelContent.innerHTML = `
       <div class="panel-title"><div><small>FABRICATION & LOGISTIQUE</small><h2>Atelier de survie</h2></div><span>Niveau ${state.base.structures.workshop}</span></div>
+      ${panelBanner(PANEL_ART.workshop)}
       <div class="inventory-grid">
-        <div><span>✚ Kits terrain</span><b>${state.inventory.fieldKit}</b><button type="button" data-action="use-field-kit" ${state.inventory.fieldKit <= 0 ? "disabled" : ""}>UTILISER</button></div>
-        <div><span>⚒ Kits réparation</span><b>${state.inventory.repairKit}</b><button type="button" data-action="repair-vehicle-kit" ${canUseRepairKit ? "" : "disabled"}>RÉPARER</button></div>
-        <div><span>◇ Pièges stockés</span><b>${state.inventory.trap}</b><button type="button" data-action="deploy-trap" ${state.inventory.trap <= 0 || !state.player.atBase ? "disabled" : ""}>DÉPLOYER</button></div>
-        <div><span>⌬ Antidotes</span><b>${state.inventory.antidote}</b><button type="button" data-action="antidote" ${state.inventory.antidote <= 0 || state.player.infection <= 0 ? "disabled" : ""}>INJECTER</button></div>
+        <div><span>${iconMarkup(ICON_ART.recipes.fieldKit, "✚")} Kits terrain</span><b>${state.inventory.fieldKit}</b><button type="button" data-action="use-field-kit" ${state.inventory.fieldKit <= 0 ? "disabled" : ""}>UTILISER</button></div>
+        <div><span>${iconMarkup(ICON_ART.recipes.repairKit, "⚒")} Kits réparation</span><b>${state.inventory.repairKit}</b><button type="button" data-action="repair-vehicle-kit" ${canUseRepairKit ? "" : "disabled"}>RÉPARER</button></div>
+        <div><span>${iconMarkup(ICON_ART.recipes.trap, "◇")} Pièges stockés</span><b>${state.inventory.trap}</b><button type="button" data-action="deploy-trap" ${state.inventory.trap <= 0 || !state.player.atBase ? "disabled" : ""}>DÉPLOYER</button></div>
+        <div><span>${iconMarkup(ICON_ART.recipes.antidote, "⌬")} Antidotes</span><b>${state.inventory.antidote}</b><button type="button" data-action="antidote" ${state.inventory.antidote <= 0 || state.player.infection <= 0 ? "disabled" : ""}>INJECTER</button></div>
       </div>
       <article class="vehicle-card ${vehicle.active ? "active" : ""}">
         <div class="vehicle-visual" aria-hidden="true"><img src="${VISUAL_ASSETS.vehicle}" alt="" width="384" height="384" loading="lazy" decoding="async" /></div>
@@ -1093,7 +1158,7 @@ export class GameUI {
           const researchOk = !researchId || state.research.unlocked.includes(researchId);
           const cost = discountedCost(recipe.cost, engineerReduction * 0.5);
           const affordable = canAfford(state.resources, cost);
-          return `<article class="recipe-card ${workshopOk && researchOk ? "" : "locked"}"><span>${recipe.icon}</span><div><strong>${escapeHtml(recipe.label)}</strong><small>${escapeHtml(recipe.description)}</small><em>${!workshopOk ? `Atelier niveau ${recipe.minWorkshop} requis` : !researchOk ? `Recherche ${escapeHtml(RESEARCH_TECHS[researchId]?.label ?? researchId)}` : formatCost(cost)}</em></div><button type="button" data-recipe-id="${id}" ${!state.player.atBase || !workshopOk || !researchOk || !affordable ? "disabled" : ""}>FABRIQUER</button></article>`;
+          return `<article class="recipe-card ${workshopOk && researchOk ? "" : "locked"}"><span aria-hidden="true">${iconMarkup(ICON_ART.recipes[id], recipe.icon)}</span><div><strong>${escapeHtml(recipe.label)}</strong><small>${escapeHtml(recipe.description)}</small><em>${!workshopOk ? `Atelier niveau ${recipe.minWorkshop} requis` : !researchOk ? `Recherche ${escapeHtml(RESEARCH_TECHS[researchId]?.label ?? researchId)}` : formatCost(cost)}</em></div><button type="button" data-recipe-id="${id}" ${!state.player.atBase || !workshopOk || !researchOk || !affordable ? "disabled" : ""}>FABRIQUER</button></article>`;
         }).join("")}
       </div>
     `;
@@ -1101,14 +1166,15 @@ export class GameUI {
 
   renderResearchPanel(state) {
     this.panelContent.innerHTML = `
-      <div class="panel-title"><div><small>CENTRE D’ANALYSE</small><h2>Arbre de recherche</h2></div><span>⌁ ${Math.floor(state.resources.intel)} renseignements</span></div>
+      <div class="panel-title"><div><small>CENTRE D’ANALYSE</small><h2>Arbre de recherche</h2></div><span>${iconMarkup(ICON_ART.resources.intel, "⌁")} ${Math.floor(state.resources.intel)} renseignements</span></div>
+      ${panelBanner(PANEL_ART.research)}
       <p class="panel-description">Les renseignements viennent des missions, nids, sites sensibles et alphas. Chaque technologie applique un bonus permanent.</p>
       <div class="research-grid">
         ${Object.entries(RESEARCH_TECHS).map(([id, tech]) => {
           const unlocked = state.research.unlocked.includes(id);
           const missing = tech.prerequisites.filter((prerequisite) => !state.research.unlocked.includes(prerequisite));
           const affordable = state.resources.intel >= tech.cost;
-          return `<article class="research-card ${unlocked ? "unlocked" : missing.length ? "locked" : ""}"><span>${tech.icon}</span><div><strong>${escapeHtml(tech.label)}</strong><small>${escapeHtml(tech.description)}</small><em>${unlocked ? "RECHERCHE TERMINÉE" : missing.length ? `Prérequis : ${missing.map((item) => escapeHtml(RESEARCH_TECHS[item]?.label ?? item)).join(", ")}` : `Coût : ⌁ ${tech.cost}`}</em></div><button type="button" data-research-id="${id}" ${unlocked || missing.length || !affordable || !state.player.atBase ? "disabled" : ""}>${unlocked ? "ACQUIS" : "RECHERCHER"}</button></article>`;
+          return `<article class="research-card ${unlocked ? "unlocked" : missing.length ? "locked" : ""}"><span aria-hidden="true">${iconMarkup(ICON_ART.research[id], tech.icon)}</span><div><strong>${escapeHtml(tech.label)}</strong><small>${escapeHtml(tech.description)}</small><em>${unlocked ? "RECHERCHE TERMINÉE" : missing.length ? `Prérequis : ${missing.map((item) => escapeHtml(RESEARCH_TECHS[item]?.label ?? item)).join(", ")}` : `Coût : ⌁ ${tech.cost}`}</em></div><button type="button" data-research-id="${id}" ${unlocked || missing.length || !affordable || !state.player.atBase ? "disabled" : ""}>${unlocked ? "ACQUIS" : "RECHERCHER"}</button></article>`;
         }).join("")}
       </div>
     `;
@@ -1125,17 +1191,18 @@ export class GameUI {
           const definition = MISSION_TYPES[mission.type] ?? MISSION_TYPES.supply;
           const poi = state.pois.find((item) => item.id === mission.poiId);
           const remaining = Math.max(0, mission.expiresAtMinutes - state.totalMinutes);
-          return `<article class="mission-card"><span>${definition.icon}</span><div><strong>${escapeHtml(mission.title)}</strong><small>${escapeHtml(mission.description)}</small><em>Expire dans ${formatGameDuration(remaining)} · ${poi ? formatDistance(distanceMeters(state.player.pos, poi.pos)) : "zone perdue"}</em></div>${poi ? `<button type="button" data-poi-id="${poi.id}" data-command="travel">PARTIR</button>` : ""}</article>`;
+          return `<article class="mission-card"><span aria-hidden="true">${iconMarkup(ICON_ART.missions[mission.type], definition.icon)}</span><div><strong>${escapeHtml(mission.title)}</strong><small>${escapeHtml(mission.description)}</small><em>Expire dans ${formatGameDuration(remaining)} · ${poi ? formatDistance(distanceMeters(state.player.pos, poi.pos)) : "zone perdue"}</em></div>${poi ? `<button type="button" data-poi-id="${poi.id}" data-command="travel">PARTIR</button>` : ""}</article>`;
         }).join("") || `<div class="empty-state">Aucune transmission active. La radio écoute le secteur.</div>`}
       </div>
       <div class="panel-subtitle"><strong>HISTORIQUE RÉCENT</strong><span>${state.missionsCompleted} mission(s) réussie(s)</span></div>
-      <div class="mission-history">${state.missions.history.slice(0, 8).map((mission) => `<span>${MISSION_TYPES[mission.type]?.icon ?? "✓"} ${escapeHtml(mission.title)}</span>`).join("") || "Aucune mission terminée."}</div>
+      <div class="mission-history">${state.missions.history.slice(0, 8).map((mission) => `<span>${iconMarkup(ICON_ART.missions[mission.type], MISSION_TYPES[mission.type]?.icon ?? "✓")} ${escapeHtml(mission.title)}</span>`).join("") || "Aucune mission terminée."}</div>
     `;
   }
 
   renderJournalPanel(state) {
     this.panelContent.innerHTML = `
       <div class="panel-title"><div><small>ARCHIVES RADIO</small><h2>Journal de zone</h2></div><span>Score ${Math.round(state.score)}</span></div>
+      ${panelBanner(LOADING_ART)}
       <div class="statistics-grid">
         <div><span>Éliminations</span><b>${state.kills}</b></div>
         <div><span>Alphas</span><b>${state.bossKills ?? 0}</b></div>
@@ -1145,6 +1212,15 @@ export class GameUI {
         <div><span>Nids</span><b>${state.nestsCleared ?? 0}</b></div>
         <div><span>Missions</span><b>${state.missionsCompleted ?? 0}</b></div>
         <div><span>Météos</span><b>${state.weather.changes}</b></div>
+      </div>
+      <div class="panel-subtitle"><strong>BESTIAIRE</strong><span>${Object.keys(ZOMBIE_TYPES).length} souches</span></div>
+      <div class="bestiary-grid">
+        ${Object.entries(ZOMBIE_TYPES).map(([id, type]) => `
+          <article class="bestiary-card">
+            ${BESTIARY_ART[id] ? `<img src="${BESTIARY_ART[id]}" alt="" width="320" height="320" loading="lazy" decoding="async" />` : ""}
+            <div><strong>${type.label}</strong><small>PV ${type.health} · Dégâts ${type.damage} · Vitesse ${type.speed}</small></div>
+          </article>
+        `).join("")}
       </div>
       <div class="journal-list">
         ${state.logs.map((entry) => `
@@ -1177,6 +1253,7 @@ export class GameUI {
     keyToggle.setAttribute("aria-pressed", "false");
     this.root.querySelector("#sound-setting").checked = settings.soundEnabled !== false;
     this.root.querySelector("#motion-setting").checked = settings.reducedMotion === true;
+    this.root.querySelector("#osm-setting").checked = settings.openStreetMap !== false;
     modal.hidden = false;
     keyInput.focus({ preventScroll: true });
   }
@@ -1207,7 +1284,8 @@ export class GameUI {
       ...(this.settings ?? {}),
       googleMapsApiKey: this.root.querySelector("#google-key-input").value.trim(),
       soundEnabled: this.root.querySelector("#sound-setting").checked,
-      reducedMotion: this.root.querySelector("#motion-setting").checked
+      reducedMotion: this.root.querySelector("#motion-setting").checked,
+      openStreetMap: this.root.querySelector("#osm-setting").checked
     };
     await this.callbacks.saveSettings?.(nextSettings);
     this.closeSettings();

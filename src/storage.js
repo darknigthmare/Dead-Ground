@@ -105,14 +105,18 @@ export function loadSettings() {
       googleMapsApiKey: String(stored.googleMapsApiKey || configKey || "").trim(),
       soundEnabled: stored.soundEnabled !== false,
       reducedMotion: stored.reducedMotion === true,
-      tutorialSeen: stored.tutorialSeen === true
+      tutorialSeen: stored.tutorialSeen === true,
+      openStreetMap: stored.openStreetMap !== false,
+      immersiveView: stored.immersiveView === true
     };
   } catch {
     return {
       googleMapsApiKey: configKey,
       soundEnabled: true,
       reducedMotion: false,
-      tutorialSeen: false
+      tutorialSeen: false,
+      openStreetMap: true,
+      immersiveView: false
     };
   }
 }

@@ -42,6 +42,11 @@
       </section>
 
       <section>
+        <h2>OpenStreetMap</h2>
+        <p>Sans clé Google, et tant que l’option « Carte OpenStreetMap » est active, le navigateur charge les tuiles visibles depuis les serveurs de la fondation OpenStreetMap, envoie votre recherche d’adresse au service Nominatim et, au lancement d’une partie, les coordonnées du point de départ au service Overpass pour trouver les lieux proches. Ces services reçoivent votre adresse IP et ces données selon la <a href="https://osmfoundation.org/wiki/Privacy_Policy" rel="noopener noreferrer">politique de confidentialité de la fondation OpenStreetMap</a> et celle de l’opérateur Overpass interrogé (instance principale overpass-api.de ou, en secours, un miroir public : overpass.private.coffee, maps.mail.ru, overpass.kumi.systems). Les noms et positions des lieux retenus sont conservés dans la sauvegarde ; ces données sont © contributeurs OpenStreetMap, sous licence ODbL. En vue immersive, le navigateur charge aussi des tuiles d’altitude publiques (jeu Terrarium hébergé sur Amazon Web Services) et envoie la position approximative du survivant au service Overpass pour obtenir les voies, les surfaces et les arbres proches, ainsi que les bâtiments par carrés d’environ 700 m d’une grille fixe autour du survivant et dans sa direction de marche ; ces données ne vont pas dans la sauvegarde, mais les réponses d’Overpass (données cartographiques publiques, position arrondie à 100 m ou carré de la grille) restent jusqu’à 30 jours dans le cache local du navigateur, 64 zones au plus, pour éviter de les redemander ; vider les données du site les efface. Désactivez l’option dans les paramètres pour jouer uniquement sur le terrain procédural.</p>
+      </section>
+
+      <section>
         <h2>Cache hors ligne et hébergement</h2>
         <p>Le service worker met en cache les fichiers statiques nécessaires au fonctionnement hors ligne. L’hébergeur peut traiter les données techniques habituelles d’une requête web, telles que l’adresse IP, l’agent utilisateur et l’horodatage, conformément à sa propre politique de confidentialité.</p>
       </section>

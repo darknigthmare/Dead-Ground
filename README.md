@@ -2,9 +2,10 @@
 
 **Dead Ground** est un jeu de survie zombie géolocalisé, jouable dans un navigateur. Le joueur choisit un point réel, l’utilise comme base, explore les environs, organise une communauté et prépare une évacuation au milieu d’un territoire contaminé.
 
-Le jeu possède deux fournisseurs cartographiques interchangeables :
+Le jeu possède trois fournisseurs cartographiques interchangeables :
 
 - **Google Maps en vue satellite**, avec recherche d’adresse et établissements réels lorsque la clé est configurée ;
+- **OpenStreetMap sans clé** (activé par défaut) : tuiles OSM étalonnées sur le terrain, adresses via Nominatim et lieux réels via Overpass ;
 - **un terrain procédural de secours**, utilisable immédiatement sans clé, sans réseau Google et hors ligne après installation de la PWA.
 
 Les positions du joueur, de la base, des lieux, des avant-postes et des infectés restent exprimées en latitude/longitude. Le moteur de jeu ne dépend donc pas directement du fournisseur de carte.
@@ -89,6 +90,18 @@ La sauvegarde ne conserve ni nom, ni adresse, ni type descriptif, ni lien Google
 
 Les résultats trop proches de la base, hors zone, en doublon ou presque superposés sont écartés. Le compteur affiché correspond uniquement aux lieux réellement acceptés. Si l’API ne renvoie pas assez de résultats, les emplacements restants sont générés procéduralement ; une panne ou un quota dépassé ne bloque pas la partie.
 
+## Monde réel avec OpenStreetMap
+
+Sans clé Google, le jeu utilise OpenStreetMap si l’option **Carte OpenStreetMap** des paramètres est cochée (valeur par défaut) :
+
+- les tuiles `tile.openstreetmap.org` visibles sont dessinées sous la couche tactique, teintées et assombries ; elles ne sont ni préchargées ni mises en cache hors du navigateur ;
+- la recherche d’adresse passe par Nominatim, seulement à la demande ;
+- au lancement d’une partie, une seule requête Overpass (avec miroirs de secours) cherche magasins, pharmacies, cliniques, police, stations, écoles, quincailleries et sites militaires dans 1 500 m ; jusqu’à vingt deviennent des lieux de jeu (`source: "openstreetmap"`) ;
+- en vue immersive, les tuiles d’altitude Terrarium (AWS, zoom 13) et deux requêtes Overpass (bâtiments ; voies, surfaces et arbres) dans 900 m sont chargées, puis rechargées quand le survivant s’éloigne de plus de 400 m ;
+- l’attribution « © contributeurs OpenStreetMap » (ODbL) reste visible en bas à droite.
+
+Si Overpass ne répond pas, les lieux restants sont générés procéduralement. Décocher l’option revient au terrain procédural hors ligne.
+
 ## Installation locale
 
 Prérequis pour les commandes de développement : **Node.js 20 ou plus récent**. Le jeu n’a aucune dépendance npm d’exécution ; TypeScript est verrouillé comme dépendance de développement pour rendre l’audit `checkJs` reproductible.
@@ -163,6 +176,11 @@ Le détail des restrictions et du diagnostic se trouve dans [`GOOGLE_MAPS_SETUP.
 | Tir automatique | bouton **Auto** | `A` |
 | Retour à la base | bouton **Retour** | `R` |
 | Pause / reprise | bouton pause | `Échap` |
+| Vue immersive / vue carte | bouton **3D** / **2D** | `C` |
+| Tourner la caméra immersive | glisser dans le ciel ; boussole = retour au nord | `Q` / `E` |
+| Rapprocher / éloigner la caméra (ou zoomer la carte) | molette ; pincer à deux doigts | — |
+
+La **vue immersive** (OpenStreetMap ou terrain de secours) incline le sol comme une caméra placée derrière le survivant : ciel qui suit l’heure et la météo (soleil, lune, étoiles, nuages, orage), silhouette lointaine du quartier, survivant et infectés debout qui marchent. Le choix est mémorisé dans les paramètres locaux, hors sauvegarde. Avec OpenStreetMap et WebGL, le sol suit le **relief réel** (altitudes Terrarium, échelle 1:1, ombrage) et les **bâtiments OSM** sont extrudés à leur hauteur réelle (`height`, `building:levels`, sinon hauteur typique du type) : fenêtres éclairées la nuit, bâtiments proches translucides, silhouette du survivant visible derrière un mur. Tout est à l'échelle réelle : survivant de 1,8 m, infectés de 1,75 à 2,7 m, épaves, icônes et effets ramenés en mètres, caméra à 10 m derrière le survivant (4 à 140 m à la molette ou au pincement) ; un sol fin de 73 m autour de lui garde les détails nets. Le sol est redessiné d'après OpenStreetMap : chaussées à leur largeur réelle (`width`, `lanes`), trottoirs, bordures et marquages, places piétonnes dallées, parcs, bois et eau texturés, emprises des bâtiments, et vrais arbres (isolés, alignements, bois) debout à leur hauteur ; les tuiles ne restent visibles qu'au-delà, sans noms de rues géants. Les bâtiments arrivent en **streaming** par carrés de 700 m d'une grille fixe, le plus proche d'abord puis ceux vers lesquels le survivant marche ; les carrés lointains sont oubliés. Chaque carré est un morceau de maillage : hors du champ de la caméra il n'est pas dessiné, et au-delà de 350 m il passe en **niveau de détail allégé** (petits bâtiments bas retirés, emprises simplifiées). Les réponses d'Overpass sont gardées jusqu'à 7 jours dans le cache du navigateur (30 jours en secours, 64 zones) : revenir dans un quartier ne dépend plus de ce service souvent saturé. La **base** est construite en volumes à l'échelle : palissade de pieux avec porte au sud (elle s'ouvre de brèches quand elle s'use), tours de guet sur pilotis, conteneur de commandement et abris en tôle des infrastructures. Les avant-postes sont entourés d'une barricade de planches gardée par une sentinelle. Dans les rues, épaves, barrières de béton, tentes et arbres morts sont debout, jamais dans un bâtiment. Les survivants de la communauté y patrouillent debout, et le fourgon réparé est un véritable volume, garé ou conduit. Les lieux découverts (et la base) se dressent comme des **balises** : mât, médaillon, nom et distance ; un clic ou un toucher les sélectionne. Les clics au sol tombent sur le relief réel, et un chevron rouge signale les infectés trop lointains pour être lisibles. Avec WebGL, le **ciel est physique** : diffusion de Rayleigh et de Mie (zénith bleu, horizon blanchi, crépuscules orangés), soleil placé selon l'heure de jeu et la latitude, lune, étoiles fixes qui tournent avec la caméra. Les **nuages sont volumétriques** (marche de rayon dans une couche de 500 m à 5,5 km selon le temps), ancrés au monde et poussés par le vent ; leur ombre glisse sur le sol et les façades. La météo règle la couverture, l'épaisseur, la brume et la lumière (ciel clair, chaleur, pluie, orage avec éclairs, brouillard) et passe d'un temps à l'autre en une à deux minutes. Sol, bâtiments et personnages sont éclairés par le même soleil teinté et la même lumière du ciel ; les volumes **projettent leur ombre** (carte d'ombre de 2048² sur 520 m autour du survivant, bords adoucis) sur le sol et les autres bâtiments, la lumière rebondie du sol réchauffe le bas des façades et une occlusion assombrit le pied des murs ; l'**eau** (mer, ports, rivières et bassins, repérés sur les tuiles OSM et les surfaces d'eau) ondule avec des trains de vagues ancrés au monde qui grossissent avec le vent, reflète le ciel et les nuages selon l'angle de vue (Fresnel), renvoie le soleil, mousse le long des quais et se couvre de ronds sous la pluie ; aucune épave ni arbre mort n'y flotte ; les **maisons** OSM (ou les toits balisés en pente) reçoivent un toit à deux pans en tuiles ou ardoise avec pignons, les toits-terrasses un acrotère, des climatiseurs et un édicule d'escalier tirés du numéro du bâtiment, et les vitres reflètent le ciel et le soleil ; le fourgon a pare-chocs et galerie de toit, les épaves leurs roues ; la brume lointaine prend la couleur de l'horizon. Sans WebGL, ou sur le terrain hors ligne, le sol reste plat. Avec Google Maps, la vue carte reste seule disponible.
 
 Sur mobile, le bouton **Gestion** ouvre les panneaux Base, Expéditions, Survivants, Atelier, Recherche, Missions et Journal.
 
@@ -217,6 +235,12 @@ src/real-places.js          conversion Google Places vers les POI
 src/renderer.js             couche tactique canvas
 src/maps/google-map.js      satellite, géocodage, Nearby Search, projection
 src/maps/fallback-map.js    terrain procédural de secours
+src/maps/osm-map.js         tuiles OpenStreetMap sur le terrain de secours
+src/osm.js                  tuiles, Nominatim, Overpass, normalisation des lieux OSM
+src/elevation.js            altitudes Terrarium (décodage, échantillonnage bilinéaire)
+src/buildings.js            bâtiments OSM : hauteurs, empreintes, triangulation, maillage
+src/ground.js               sol OSM : voies, trottoirs, surfaces et arbres en mètres
+src/immersive-gl.js         rendu WebGL du relief, des bâtiments et des figurines
 src/ui.js                   HUD, panneaux et fenêtres modales
 src/visuals.js              registre et attribution stable des visuels originaux
 src/assets/visuals/         pack WebP OpenAI inclus dans le shell hors ligne

@@ -105,7 +105,7 @@ export function createInitialState({ start, difficultyId = "normal", seed = unde
     locationsLooted: 0,
     nestsCleared: 0,
     missionsCompleted: 0,
-    worldSource: pois.some((poi) => poi.realPlace) ? "hybrid-google-places" : "procedural",
+    worldSource: worldSourceForPois(pois),
     realPlaceCount: pois.filter((poi) => poi.realPlace).length,
     wave: {
       active: false,
@@ -263,6 +263,13 @@ export function createMission({ type, poi, totalMinutes, difficultyId = "normal"
     expiresAtMinutes: totalMinutes + duration,
     completedAtMinutes: null
   };
+}
+
+/** Origine du monde déduite de ses lieux réels. */
+export function worldSourceForPois(pois) {
+  if (pois.some((poi) => poi?.realPlace && poi.source === "google-places")) return "hybrid-google-places";
+  if (pois.some((poi) => poi?.realPlace && poi.source === "openstreetmap")) return "hybrid-openstreetmap";
+  return "procedural";
 }
 
 export function generateHybridPois(origin, random, count, realPois = []) {

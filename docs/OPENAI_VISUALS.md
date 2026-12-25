@@ -68,17 +68,38 @@ survivor-06.webp               7573077bc94b6610ef181a02b3331b3260be8c138957af3a3
 vehicle-expedition-top.webp    ead92cb2a16c9b8a83d57ca222b3e5bca1269aafbdd7a4b56a8705ee7202b330
 ```
 
-## Empreintes des atlas runtime 2.2.0
+## Pack graphique 2.3 (gpt-image-2)
 
-```text
-atlas-manifest.json    e7fa6bdc2c26e8a1cf9c231d18de8cff9ea8cddbafd6846aa832db05f3ceb0a1
-infected-alpha.png     800012a96ed4ab3d6f6e3ab59b50c0d10bcf586ad21b3a6dddfa020225320640
-infected-armored.png   b193eeb2fbb787aa245763401cf20b8a1a089a9f91afe6d9e3715ce663ce2126
-infected-brute.png     4db2ab9bf2600cc9d89a9024eb2d7f2bad6983a8824b3b9150a6faf9e8432a10
-infected-runner.png    cb972ee4d29d99e4b84b14859630620dcd584404c83019d623230b96248e5723
-infected-screamer.png  a4b705da95a85702ee1bcecf1297d19b7398988f5cab0afe78f551863ce7f4f3
-infected-spitter.png   ec6abf077a7ea5dfa1e5344a146b5da31eee1365df960be5bed324f591d28ce3
-infected-walker.png    013b051019e99eada91fb3b82ec16a5e75281830d82121210bbfd76600acf667
-player-survivor.png    c7a4b8202374fe8adaa824f24bab327ceeac306bc7f111a14fd0d2e576ac6a94
-vehicle-expedition.png ccfabd043213bb5a1602a2e86f6e589fa80fe1934f418d831e3da182b7d18438
-```
+Le 21 décembre 2026, tout le pack runtime a été régénéré ou complété avec `gpt-image-2`. Les prompts sont versionnés dans `scripts/asset_prompts.py`, la génération dans `scripts/generate_art_pack.py` et la normalisation dans `scripts/build_art_pack.py` (détourage chroma magenta avec démélange des bords, rig d'animation, WebP).
+
+| Dossier | Contenu |
+|---|---|
+| `src/assets/sprites/` | huit acteurs et fourgon : nouveaux maîtres, atlas 96 px à direction unique remplaçant les atlas 2.2.0 |
+| `src/assets/props/` | dix lieux vus du dessus, base, avant-poste, nid, balise, piège et module de signal |
+| `src/assets/fx/` | flash de bouche, fumée, acide, étincelles, tache au sol, explosion |
+| `src/assets/textures/` | sol, asphalte, toit plat, tuiles et gravats, rendus raccordables (512 px) |
+| `src/assets/icons/` | 39 icônes : ressources, infrastructures, recherches, recettes, météo, missions |
+| `src/assets/icons/act-*`, `role-*` | barre d'actions et rôles des survivants (lot 2) |
+| `src/assets/visuals/survivor-07…12`, `difficulty-*`, `tutorial-*` | portraits supplémentaires, cartes de difficulté, étapes du tutoriel (lot 2) |
+| `src/assets/textures/tex-fog.webp` | nappe de brouillard alpha, deux couches en dérive (lot 2) |
+| `src/assets/visuals/bestiary-*` | bestiaire des sept souches dans le journal (lot 3) |
+| `src/assets/icons/vit-*` | icônes vitales de la carte du survivant (lot 3) |
+| `src/assets/props/decor-*` | décors de rue non interactifs semés par `src/decor.js` (lot 4) |
+| `icon-192.png`, `icon-512.png`, `apple-touch-icon.png`, `og-cover.jpg` | icône d'application peinte plein cadre et image de partage (lot 6) |
+| `src/assets/fx/fx-lightning`, `fx-dust`, `fx-glow`, `textures/tex-rain` | éclair d'orage, poussière (fumée recolorée), halo procédural, pluie raccordable (lot 6) |
+| `src/assets/props/map-*` | infrastructures construites dessinées autour de la base (lot 7) |
+| `src/assets/visuals/evt-*` | vignettes des alertes vague, nid, sauvetage et aube ; `eventArtForNotice` réutilise aussi d'autres visuels (lot 8) |
+| `src/assets/sprites/npc-*` | survivants animés de la base, choisis selon le rôle (lot 9) |
+| `src/assets/fx/fx-crow-up`, `fx-crow-down` | deux poses de battement pour le vol de corbeaux (lot 10) |
+| `src/assets/fx/fx-footprints`, `fx-tyre` | décalques de traces du survivant et du fourgon (lot 11) |
+| `src/assets/sprites/up-*.webp` | figurines debout de la vue immersive : survivant de dos et de face, sept souches de face ; inactif 4 images, marche 8 images (lot 13) |
+| `src/assets/visuals/sky-clouds.webp`, `sky-skyline.webp` | nuages peints et silhouette lointaine du quartier de la vue immersive (lot 13) |
+| `src/assets/icons/ui-*` | boutons son, pause, reprise, paramètres, recherche et position (lot 5) |
+| `src/assets/icons/cond-*` | icônes d'état du survivant : saignement, entorse, fracture, fourgon (lot 4) |
+| `src/assets/visuals/panel-*.webp`, `loading-briefing.webp` | bandeaux des panneaux base, expéditions/menace, communauté, atelier, recherche et journal |
+
+### Animation fluide
+
+Chaque acteur part d'un seul maître symétrique orienté nord. Le rig applique un champ de déplacement lissé (jambes et bras opposés, torsion du buste, respiration, fente, recul, rotation de chute) en suréchantillonnage ×4 puis réduit en Lanczos : aucune pose ne change d'identité ou d'échelle d'une frame à l'autre. Les cycles passent à 8–14 frames. Le moteur fait pivoter l'unique direction en continu selon un cap lissé (`smoothedHeading`), ce qui supprime les sauts de 45° des huit directions de la 2.2.0. Le build réduit automatiquement le remplissage d'un acteur si une frame touche le bord de sa case.
+
+Le fallback vectoriel reste actif tant qu'une image n'est pas décodée ; le texte HTML reste la source d'information de chaque icône.

@@ -1,76 +1,62 @@
 {
-  "format": "dead-ground-sprite-atlas-v1",
-  "source": "Original OpenAI-generated masters, locally normalized and animated",
+  "format": "dead-ground-sprite-atlas-v2",
+  "source": "Original gpt-image-2 masters, chroma keyed and animated by a procedural rig",
   "directions": [
-    "n",
-    "ne",
-    "e",
-    "se",
-    "s",
-    "sw",
-    "w",
-    "nw"
+    "n"
   ],
   "atlases": {
     "player": {
       "id": "player",
       "assetPath": "./src/assets/sprites/player-survivor.png",
-      "cell": 72,
+      "cell": 96,
       "directions": [
-        "n",
-        "ne",
-        "e",
-        "se",
-        "s",
-        "sw",
-        "w",
-        "nw"
+        "n"
       ],
-      "layout": "direction-major, then clip row, then frame column",
-      "animationSource": "OpenAI-generated articulated 3x3 key poses",
-      "width": 576,
-      "height": 4032,
+      "layout": "single north-facing direction rotated continuously at runtime, clip row, frame column",
+      "animationSource": "gpt-image-2 master animated by the procedural rig of scripts/build_art_pack.py",
+      "width": 1152,
+      "height": 672,
       "clips": {
         "idle": {
           "row": 0,
-          "frames": 4,
-          "fps": 5,
+          "frames": 8,
+          "fps": 6,
           "loop": true
         },
         "walk": {
           "row": 1,
-          "frames": 8,
-          "fps": 10,
+          "frames": 12,
+          "fps": 12,
           "loop": true
         },
         "sprint": {
           "row": 2,
-          "frames": 8,
-          "fps": 14,
+          "frames": 12,
+          "fps": 18,
           "loop": true
         },
         "fire": {
           "row": 3,
           "frames": 6,
-          "fps": 18,
+          "fps": 20,
           "loop": false
         },
         "melee": {
           "row": 4,
           "frames": 8,
-          "fps": 14,
+          "fps": 16,
           "loop": false
         },
         "hurt": {
           "row": 5,
-          "frames": 4,
+          "frames": 5,
           "fps": 14,
           "loop": false
         },
         "death": {
           "row": 6,
-          "frames": 8,
-          "fps": 10,
+          "frames": 12,
+          "fps": 12,
           "loop": false
         }
       }
@@ -78,356 +64,31 @@
     "walker": {
       "id": "walker",
       "assetPath": "./src/assets/sprites/infected-walker.png",
-      "cell": 72,
+      "cell": 96,
       "directions": [
-        "n",
-        "ne",
-        "e",
-        "se",
-        "s",
-        "sw",
-        "w",
-        "nw"
+        "n"
       ],
-      "layout": "direction-major, then clip row, then frame column",
-      "animationSource": "OpenAI-generated articulated 3x3 key poses",
-      "width": 576,
-      "height": 2880,
+      "layout": "single north-facing direction rotated continuously at runtime, clip row, frame column",
+      "animationSource": "gpt-image-2 master animated by the procedural rig of scripts/build_art_pack.py",
+      "width": 1152,
+      "height": 480,
       "clips": {
         "idle": {
           "row": 0,
-          "frames": 4,
-          "fps": 4,
-          "loop": true
-        },
-        "move": {
-          "row": 1,
           "frames": 8,
-          "fps": 8,
-          "loop": true
-        },
-        "attack": {
-          "row": 2,
-          "frames": 6,
-          "fps": 8,
-          "loop": false
-        },
-        "hurt": {
-          "row": 3,
-          "frames": 4,
-          "fps": 14,
-          "loop": false
-        },
-        "death": {
-          "row": 4,
-          "frames": 8,
-          "fps": 10,
-          "loop": false
-        }
-      }
-    },
-    "runner": {
-      "id": "runner",
-      "assetPath": "./src/assets/sprites/infected-runner.png",
-      "cell": 72,
-      "directions": [
-        "n",
-        "ne",
-        "e",
-        "se",
-        "s",
-        "sw",
-        "w",
-        "nw"
-      ],
-      "layout": "direction-major, then clip row, then frame column",
-      "animationSource": "OpenAI-generated articulated 3x3 key poses",
-      "width": 576,
-      "height": 2880,
-      "clips": {
-        "idle": {
-          "row": 0,
-          "frames": 4,
           "fps": 6,
           "loop": true
         },
         "move": {
           "row": 1,
-          "frames": 8,
-          "fps": 14,
-          "loop": true
-        },
-        "attack": {
-          "row": 2,
-          "frames": 6,
-          "fps": 12,
-          "loop": false
-        },
-        "hurt": {
-          "row": 3,
-          "frames": 4,
-          "fps": 16,
-          "loop": false
-        },
-        "death": {
-          "row": 4,
-          "frames": 8,
-          "fps": 12,
-          "loop": false
-        }
-      }
-    },
-    "brute": {
-      "id": "brute",
-      "assetPath": "./src/assets/sprites/infected-brute.png",
-      "cell": 72,
-      "directions": [
-        "n",
-        "ne",
-        "e",
-        "se",
-        "s",
-        "sw",
-        "w",
-        "nw"
-      ],
-      "layout": "direction-major, then clip row, then frame column",
-      "animationSource": "OpenAI-generated articulated 3x3 key poses",
-      "width": 576,
-      "height": 2880,
-      "clips": {
-        "idle": {
-          "row": 0,
-          "frames": 4,
-          "fps": 3,
-          "loop": true
-        },
-        "move": {
-          "row": 1,
-          "frames": 8,
-          "fps": 6,
-          "loop": true
-        },
-        "attack": {
-          "row": 2,
-          "frames": 8,
-          "fps": 8,
-          "loop": false
-        },
-        "hurt": {
-          "row": 3,
-          "frames": 4,
-          "fps": 12,
-          "loop": false
-        },
-        "death": {
-          "row": 4,
-          "frames": 8,
-          "fps": 10,
-          "loop": false
-        }
-      }
-    },
-    "screamer": {
-      "id": "screamer",
-      "assetPath": "./src/assets/sprites/infected-screamer.png",
-      "cell": 72,
-      "directions": [
-        "n",
-        "ne",
-        "e",
-        "se",
-        "s",
-        "sw",
-        "w",
-        "nw"
-      ],
-      "layout": "direction-major, then clip row, then frame column",
-      "animationSource": "OpenAI-generated articulated 3x3 key poses",
-      "width": 576,
-      "height": 3456,
-      "clips": {
-        "idle": {
-          "row": 0,
-          "frames": 4,
-          "fps": 4,
-          "loop": true
-        },
-        "move": {
-          "row": 1,
-          "frames": 8,
+          "frames": 12,
           "fps": 9,
           "loop": true
         },
         "attack": {
           "row": 2,
-          "frames": 6,
-          "fps": 10,
-          "loop": false
-        },
-        "hurt": {
-          "row": 3,
-          "frames": 4,
-          "fps": 14,
-          "loop": false
-        },
-        "death": {
-          "row": 4,
           "frames": 8,
-          "fps": 10,
-          "loop": false
-        },
-        "special": {
-          "row": 5,
-          "frames": 8,
-          "fps": 14,
-          "loop": false
-        }
-      }
-    },
-    "spitter": {
-      "id": "spitter",
-      "assetPath": "./src/assets/sprites/infected-spitter.png",
-      "cell": 72,
-      "directions": [
-        "n",
-        "ne",
-        "e",
-        "se",
-        "s",
-        "sw",
-        "w",
-        "nw"
-      ],
-      "layout": "direction-major, then clip row, then frame column",
-      "animationSource": "OpenAI-generated articulated 3x3 key poses",
-      "width": 576,
-      "height": 3456,
-      "clips": {
-        "idle": {
-          "row": 0,
-          "frames": 4,
-          "fps": 4,
-          "loop": true
-        },
-        "move": {
-          "row": 1,
-          "frames": 8,
-          "fps": 7,
-          "loop": true
-        },
-        "attack": {
-          "row": 2,
-          "frames": 6,
-          "fps": 9,
-          "loop": false
-        },
-        "hurt": {
-          "row": 3,
-          "frames": 4,
-          "fps": 14,
-          "loop": false
-        },
-        "death": {
-          "row": 4,
-          "frames": 8,
-          "fps": 10,
-          "loop": false
-        },
-        "special": {
-          "row": 5,
-          "frames": 8,
-          "fps": 14,
-          "loop": false
-        }
-      }
-    },
-    "armored": {
-      "id": "armored",
-      "assetPath": "./src/assets/sprites/infected-armored.png",
-      "cell": 72,
-      "directions": [
-        "n",
-        "ne",
-        "e",
-        "se",
-        "s",
-        "sw",
-        "w",
-        "nw"
-      ],
-      "layout": "direction-major, then clip row, then frame column",
-      "animationSource": "OpenAI-generated articulated 3x3 key poses",
-      "width": 576,
-      "height": 2880,
-      "clips": {
-        "idle": {
-          "row": 0,
-          "frames": 4,
-          "fps": 3,
-          "loop": true
-        },
-        "move": {
-          "row": 1,
-          "frames": 8,
-          "fps": 5,
-          "loop": true
-        },
-        "attack": {
-          "row": 2,
-          "frames": 8,
-          "fps": 8,
-          "loop": false
-        },
-        "hurt": {
-          "row": 3,
-          "frames": 5,
           "fps": 12,
-          "loop": false
-        },
-        "death": {
-          "row": 4,
-          "frames": 8,
-          "fps": 9,
-          "loop": false
-        }
-      }
-    },
-    "alpha": {
-      "id": "alpha",
-      "assetPath": "./src/assets/sprites/infected-alpha.png",
-      "cell": 72,
-      "directions": [
-        "n",
-        "ne",
-        "e",
-        "se",
-        "s",
-        "sw",
-        "w",
-        "nw"
-      ],
-      "layout": "direction-major, then clip row, then frame column",
-      "animationSource": "OpenAI-generated articulated 3x3 key poses",
-      "width": 864,
-      "height": 2880,
-      "clips": {
-        "idle": {
-          "row": 0,
-          "frames": 6,
-          "fps": 4,
-          "loop": true
-        },
-        "move": {
-          "row": 1,
-          "frames": 8,
-          "fps": 7,
-          "loop": true
-        },
-        "attack": {
-          "row": 2,
-          "frames": 8,
-          "fps": 10,
           "loop": false
         },
         "hurt": {
@@ -439,7 +100,283 @@
         "death": {
           "row": 4,
           "frames": 12,
+          "fps": 12,
+          "loop": false
+        }
+      }
+    },
+    "runner": {
+      "id": "runner",
+      "assetPath": "./src/assets/sprites/infected-runner.png",
+      "cell": 96,
+      "directions": [
+        "n"
+      ],
+      "layout": "single north-facing direction rotated continuously at runtime, clip row, frame column",
+      "animationSource": "gpt-image-2 master animated by the procedural rig of scripts/build_art_pack.py",
+      "width": 1152,
+      "height": 480,
+      "clips": {
+        "idle": {
+          "row": 0,
+          "frames": 8,
+          "fps": 8,
+          "loop": true
+        },
+        "move": {
+          "row": 1,
+          "frames": 12,
+          "fps": 18,
+          "loop": true
+        },
+        "attack": {
+          "row": 2,
+          "frames": 8,
+          "fps": 16,
+          "loop": false
+        },
+        "hurt": {
+          "row": 3,
+          "frames": 5,
+          "fps": 14,
+          "loop": false
+        },
+        "death": {
+          "row": 4,
+          "frames": 12,
+          "fps": 12,
+          "loop": false
+        }
+      }
+    },
+    "brute": {
+      "id": "brute",
+      "assetPath": "./src/assets/sprites/infected-brute.png",
+      "cell": 96,
+      "directions": [
+        "n"
+      ],
+      "layout": "single north-facing direction rotated continuously at runtime, clip row, frame column",
+      "animationSource": "gpt-image-2 master animated by the procedural rig of scripts/build_art_pack.py",
+      "width": 1152,
+      "height": 480,
+      "clips": {
+        "idle": {
+          "row": 0,
+          "frames": 8,
+          "fps": 4,
+          "loop": true
+        },
+        "move": {
+          "row": 1,
+          "frames": 12,
+          "fps": 7,
+          "loop": true
+        },
+        "attack": {
+          "row": 2,
+          "frames": 8,
+          "fps": 9,
+          "loop": false
+        },
+        "hurt": {
+          "row": 3,
+          "frames": 5,
+          "fps": 14,
+          "loop": false
+        },
+        "death": {
+          "row": 4,
+          "frames": 12,
+          "fps": 12,
+          "loop": false
+        }
+      }
+    },
+    "screamer": {
+      "id": "screamer",
+      "assetPath": "./src/assets/sprites/infected-screamer.png",
+      "cell": 96,
+      "directions": [
+        "n"
+      ],
+      "layout": "single north-facing direction rotated continuously at runtime, clip row, frame column",
+      "animationSource": "gpt-image-2 master animated by the procedural rig of scripts/build_art_pack.py",
+      "width": 1152,
+      "height": 576,
+      "clips": {
+        "idle": {
+          "row": 0,
+          "frames": 8,
+          "fps": 6,
+          "loop": true
+        },
+        "move": {
+          "row": 1,
+          "frames": 12,
           "fps": 10,
+          "loop": true
+        },
+        "attack": {
+          "row": 2,
+          "frames": 8,
+          "fps": 12,
+          "loop": false
+        },
+        "hurt": {
+          "row": 3,
+          "frames": 5,
+          "fps": 14,
+          "loop": false
+        },
+        "death": {
+          "row": 4,
+          "frames": 12,
+          "fps": 12,
+          "loop": false
+        },
+        "special": {
+          "row": 5,
+          "frames": 10,
+          "fps": 14,
+          "loop": false
+        }
+      }
+    },
+    "spitter": {
+      "id": "spitter",
+      "assetPath": "./src/assets/sprites/infected-spitter.png",
+      "cell": 96,
+      "directions": [
+        "n"
+      ],
+      "layout": "single north-facing direction rotated continuously at runtime, clip row, frame column",
+      "animationSource": "gpt-image-2 master animated by the procedural rig of scripts/build_art_pack.py",
+      "width": 1152,
+      "height": 576,
+      "clips": {
+        "idle": {
+          "row": 0,
+          "frames": 8,
+          "fps": 6,
+          "loop": true
+        },
+        "move": {
+          "row": 1,
+          "frames": 12,
+          "fps": 8,
+          "loop": true
+        },
+        "attack": {
+          "row": 2,
+          "frames": 8,
+          "fps": 12,
+          "loop": false
+        },
+        "hurt": {
+          "row": 3,
+          "frames": 5,
+          "fps": 14,
+          "loop": false
+        },
+        "death": {
+          "row": 4,
+          "frames": 12,
+          "fps": 12,
+          "loop": false
+        },
+        "special": {
+          "row": 5,
+          "frames": 10,
+          "fps": 14,
+          "loop": false
+        }
+      }
+    },
+    "armored": {
+      "id": "armored",
+      "assetPath": "./src/assets/sprites/infected-armored.png",
+      "cell": 96,
+      "directions": [
+        "n"
+      ],
+      "layout": "single north-facing direction rotated continuously at runtime, clip row, frame column",
+      "animationSource": "gpt-image-2 master animated by the procedural rig of scripts/build_art_pack.py",
+      "width": 1152,
+      "height": 480,
+      "clips": {
+        "idle": {
+          "row": 0,
+          "frames": 8,
+          "fps": 4,
+          "loop": true
+        },
+        "move": {
+          "row": 1,
+          "frames": 12,
+          "fps": 6,
+          "loop": true
+        },
+        "attack": {
+          "row": 2,
+          "frames": 8,
+          "fps": 9,
+          "loop": false
+        },
+        "hurt": {
+          "row": 3,
+          "frames": 5,
+          "fps": 14,
+          "loop": false
+        },
+        "death": {
+          "row": 4,
+          "frames": 12,
+          "fps": 12,
+          "loop": false
+        }
+      }
+    },
+    "alpha": {
+      "id": "alpha",
+      "assetPath": "./src/assets/sprites/infected-alpha.png",
+      "cell": 96,
+      "directions": [
+        "n"
+      ],
+      "layout": "single north-facing direction rotated continuously at runtime, clip row, frame column",
+      "animationSource": "gpt-image-2 master animated by the procedural rig of scripts/build_art_pack.py",
+      "width": 1344,
+      "height": 480,
+      "clips": {
+        "idle": {
+          "row": 0,
+          "frames": 8,
+          "fps": 5,
+          "loop": true
+        },
+        "move": {
+          "row": 1,
+          "frames": 12,
+          "fps": 8,
+          "loop": true
+        },
+        "attack": {
+          "row": 2,
+          "frames": 8,
+          "fps": 11,
+          "loop": false
+        },
+        "hurt": {
+          "row": 3,
+          "frames": 5,
+          "fps": 14,
+          "loop": false
+        },
+        "death": {
+          "row": 4,
+          "frames": 14,
+          "fps": 11,
           "loop": false
         }
       }
@@ -451,8 +388,8 @@
       "directions": [
         "n"
       ],
-      "layout": "direction-major, then clip row, then frame column",
-      "animationSource": "OpenAI-generated rigid orthographic master",
+      "layout": "single orthographic source rotated continuously by heading",
+      "animationSource": "gpt-image-2 rigid orthographic master",
       "width": 576,
       "height": 384,
       "clips": {
@@ -465,13 +402,13 @@
         "idle": {
           "row": 1,
           "frames": 4,
-          "fps": 6,
+          "fps": 8,
           "loop": true
         },
         "drive": {
           "row": 2,
           "frames": 6,
-          "fps": 12,
+          "fps": 14,
           "loop": true
         },
         "disabled": {
@@ -479,6 +416,84 @@
           "frames": 1,
           "fps": 1,
           "loop": false
+        }
+      }
+    },
+    "npc-guard": {
+      "id": "npc-guard",
+      "assetPath": "./src/assets/sprites/npc-guard.png",
+      "cell": 96,
+      "directions": [
+        "n"
+      ],
+      "layout": "single north-facing direction rotated continuously at runtime, clip row, frame column",
+      "animationSource": "gpt-image-2 master animated by the procedural rig of scripts/build_art_pack.py",
+      "width": 1152,
+      "height": 192,
+      "clips": {
+        "idle": {
+          "row": 0,
+          "frames": 8,
+          "fps": 5,
+          "loop": true
+        },
+        "walk": {
+          "row": 1,
+          "frames": 12,
+          "fps": 10,
+          "loop": true
+        }
+      }
+    },
+    "npc-medic": {
+      "id": "npc-medic",
+      "assetPath": "./src/assets/sprites/npc-medic.png",
+      "cell": 96,
+      "directions": [
+        "n"
+      ],
+      "layout": "single north-facing direction rotated continuously at runtime, clip row, frame column",
+      "animationSource": "gpt-image-2 master animated by the procedural rig of scripts/build_art_pack.py",
+      "width": 1152,
+      "height": 192,
+      "clips": {
+        "idle": {
+          "row": 0,
+          "frames": 8,
+          "fps": 5,
+          "loop": true
+        },
+        "walk": {
+          "row": 1,
+          "frames": 12,
+          "fps": 10,
+          "loop": true
+        }
+      }
+    },
+    "npc-worker": {
+      "id": "npc-worker",
+      "assetPath": "./src/assets/sprites/npc-worker.png",
+      "cell": 96,
+      "directions": [
+        "n"
+      ],
+      "layout": "single north-facing direction rotated continuously at runtime, clip row, frame column",
+      "animationSource": "gpt-image-2 master animated by the procedural rig of scripts/build_art_pack.py",
+      "width": 1152,
+      "height": 192,
+      "clips": {
+        "idle": {
+          "row": 0,
+          "frames": 8,
+          "fps": 5,
+          "loop": true
+        },
+        "walk": {
+          "row": 1,
+          "frames": 12,
+          "fps": 10,
+          "loop": true
         }
       }
     }

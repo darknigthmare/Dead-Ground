@@ -207,3 +207,18 @@ test("la carte de secours compose le terrain avant un overlay non destructif", (
   assert.equal(calls.some(([name]) => name === "clearRect"), false);
   assert.ok(calls.findIndex(([name]) => name === "terrain") < calls.findIndex(([name]) => name === "arc"));
 });
+
+test("vue immersive : survivants de la base debout et alliés, base 3D non peinte au sol", () => {
+  const origin = { lat: 43.2965, lng: 5.3698 };
+  const state = createInitialState({ start: origin, difficultyId: "normal", realPois: [] });
+  state.base.structures.watchtower = 2;
+  const billboards = [];
+  const { ctx, calls } = createCanvasContextSpy();
+  drawGameOverlay(ctx, projectAround(origin), state, { width: 1000, height: 720 }, { zoom: 17, billboards, base3d: true });
+  const allies = billboards.filter((figure) => figure.ally);
+  const roster = state.base.roster.filter((survivor) => !survivor.injured).slice(0, 6);
+  assert.equal(allies.length, roster.length);
+  assert.ok(allies.every((figure) => ["guard", "medic", "worker"].includes(figure.figure) && figure.health === null));
+  // Ni l'image de la base ni les tours ne sont peintes à plat quand la base est en volumes.
+  assert.ok(!calls.some(([name, image]) => name === "drawImage" && /base|watchtower/.test(String(image?.src ?? ""))));
+});

@@ -13,6 +13,7 @@ import {
   frameIndexForClip,
   installSpriteAtlasForTests,
   resetSpriteAtlasesForTests,
+  smoothedHeading,
   SPRITE_ASSET_PATHS,
   SPRITE_ATLASES,
   spriteScaleForZoom
@@ -117,11 +118,11 @@ function inspectCell(image, cell, column, row) {
   return { visible, boundary, hash: hash >>> 0 };
 }
 
-test("le catalogue livre neuf atlas PNG uniques, bornés et conformes au manifeste", async () => {
-  assert.equal(SPRITE_ASSET_PATHS.length, 9);
-  assert.equal(new Set(SPRITE_ASSET_PATHS).size, 9);
+test("le catalogue livre douze atlas PNG uniques, bornés et conformes au manifeste", async () => {
+  assert.equal(SPRITE_ASSET_PATHS.length, 12);
+  assert.equal(new Set(SPRITE_ASSET_PATHS).size, 12);
   const manifest = JSON.parse(await readFile(path.join(root, "src/assets/sprites/atlas-manifest.json"), "utf8"));
-  assert.equal(manifest.format, "dead-ground-sprite-atlas-v1");
+  assert.equal(manifest.format, "dead-ground-sprite-atlas-v2");
   assert.deepEqual(Object.keys(manifest.atlases).sort(), Object.keys(SPRITE_ATLASES).sort());
 
   let totalBytes = 0;
@@ -148,8 +149,8 @@ test("le catalogue livre neuf atlas PNG uniques, bornés et conformes au manifes
     assert.equal(
       declared.animationSource,
       id === "vehicle"
-        ? "OpenAI-generated rigid orthographic master"
-        : "OpenAI-generated articulated 3x3 key poses"
+        ? "gpt-image-2 rigid orthographic master"
+        : "gpt-image-2 master animated by the procedural rig of scripts/build_art_pack.py"
     );
   }
   assert.ok(totalBytes < 5_500_000, `poids total atlas ${totalBytes}`);
@@ -204,10 +205,10 @@ test("la quantification couvre exactement les huit directions avec bouclage", ()
 
 test("l'échelle tactique est bornée aux zooms extrêmes", () => {
   assert.equal(spriteScaleForZoom(15), .72);
-  assert.equal(spriteScaleForZoom(18), .96);
-  assert.equal(spriteScaleForZoom(20), 1.12);
+  assert.ok(Math.abs(spriteScaleForZoom(18) - 1.1) < 1e-9);
+  assert.ok(Math.abs(spriteScaleForZoom(20) - 1.54) < 1e-9);
   assert.equal(spriteScaleForZoom(-100), .72);
-  assert.equal(spriteScaleForZoom(100), 1.12);
+  assert.equal(spriteScaleForZoom(100), 1.6);
 });
 
 test("les boucles avancent, les actions tiennent leur dernière pose et la réduction de mouvement est stable", () => {
@@ -221,7 +222,7 @@ test("les boucles avancent, les actions tiennent leur dernière pose et la rédu
   assert.equal(frameIndexForClip(action, 0, { reducedMotion: true }), 7);
 });
 
-test("l'échantillonneur emploie le bloc direction-major et revient au vectoriel si l'image manque", () => {
+test("l'échantillonneur lit la ligne du clip, pivote en continu et revient au vectoriel si l'image manque", () => {
   resetSpriteAtlasesForTests();
   const calls = [];
   const ctx = {
@@ -233,16 +234,30 @@ test("l'échantillonneur emploie le bloc direction-major et revient au vectoriel
   };
   assert.equal(drawSpriteFrame(ctx, "player", "walk", 0, 0), false);
 
-  const fakeImage = { width: 576, height: 4032 };
+  const fakeImage = { width: 1152, height: 672 };
   installSpriteAtlasForTests("player", fakeImage);
-  assert.equal(drawSpriteFrame(ctx, "player", "walk", Math.PI / 2, 0, { progress: .5 }), true);
+  assert.equal(drawSpriteFrame(ctx, "player", "walk", Math.PI / 3, 0, { progress: .5 }), true);
   const draw = calls.find(([name]) => name === "drawImage");
   assert.equal(draw[1], fakeImage);
-  assert.equal(draw[2], 4 * 72);
-  assert.equal(draw[3], (2 * 7 + 1) * 72);
-  assert.equal(draw[4], 72);
-  assert.equal(draw[5], 72);
+  assert.equal(draw[2], 6 * 96);
+  assert.equal(draw[3], 1 * 96);
+  assert.equal(draw[4], 96);
+  assert.equal(draw[5], 96);
+  assert.deepEqual(calls.find(([name]) => name === "rotate"), ["rotate", Math.PI / 3]);
   resetSpriteAtlasesForTests();
+});
+
+test("le cap affiché tourne par le plus court chemin sans à-coup", () => {
+  assert.equal(smoothedHeading("qa-turn", 0, 0), 0);
+  const first = smoothedHeading("qa-turn", Math.PI / 2, 50);
+  assert.ok(first > 0 && first < Math.PI / 2, `cap intermédiaire ${first}`);
+  let value = first;
+  for (let time = 100; time <= 1000; time += 50) value = smoothedHeading("qa-turn", Math.PI / 2, time);
+  assert.ok(Math.abs(value - Math.PI / 2) < .01);
+  smoothedHeading("qa-wrap", 3.0, 0);
+  const wrapped = smoothedHeading("qa-wrap", -3.0, 50);
+  assert.ok(wrapped > 3.0, "passe par π plutôt que par zéro");
+  assert.equal(smoothedHeading("qa-reduced", 1.2, 10, true), 1.2);
 });
 
 test("les événements d'animation restent transitoires et ne consomment aucun RNG de gameplay", () => {

@@ -2,84 +2,132 @@ const SPRITE_ROOT = "./src/assets/sprites";
 
 export const SPRITE_DIRECTIONS = Object.freeze(["n", "ne", "e", "se", "s", "sw", "w", "nw"]);
 
-const actorClips = Object.freeze({
-  idle: Object.freeze({ row: 0, frames: 4, fps: 4, loop: true }),
-  move: Object.freeze({ row: 1, frames: 8, fps: 8, loop: true }),
-  attack: Object.freeze({ row: 2, frames: 6, fps: 8, loop: false }),
-  hurt: Object.freeze({ row: 3, frames: 4, fps: 14, loop: false }),
-  death: Object.freeze({ row: 4, frames: 8, fps: 10, loop: false })
-});
-
-function infectedAtlas(id, displaySize, overrides = {}) {
-  return Object.freeze({
-    id,
-    src: `${SPRITE_ROOT}/infected-${id}.png`,
-    cell: 72,
-    directions: 8,
-    displaySize,
-    anchorY: 0.52,
-    clips: Object.freeze({
-      ...actorClips,
-      ...overrides
-    })
-  });
-}
-
+// Chaque atlas contient une seule direction (nord) : le moteur la fait pivoter
+// en continu selon le cap lissé de l'acteur, sans saut de 45°.
 export const SPRITE_ATLASES = Object.freeze({
   player: Object.freeze({
     id: "player",
     src: `${SPRITE_ROOT}/player-survivor.png`,
-    cell: 72,
-    directions: 8,
+    cell: 96,
+    directions: 1,
     displaySize: 48,
-    anchorY: 0.53,
+    anchorY: 0.5,
     clips: Object.freeze({
-      idle: Object.freeze({ row: 0, frames: 4, fps: 5, loop: true }),
-      walk: Object.freeze({ row: 1, frames: 8, fps: 10, loop: true }),
-      sprint: Object.freeze({ row: 2, frames: 8, fps: 14, loop: true }),
-      fire: Object.freeze({ row: 3, frames: 6, fps: 18, loop: false }),
-      melee: Object.freeze({ row: 4, frames: 8, fps: 14, loop: false }),
-      hurt: Object.freeze({ row: 5, frames: 4, fps: 14, loop: false }),
-      death: Object.freeze({ row: 6, frames: 8, fps: 10, loop: false })
+      idle: Object.freeze({ row: 0, frames: 8, fps: 6, loop: true }),
+      walk: Object.freeze({ row: 1, frames: 12, fps: 12, loop: true }),
+      sprint: Object.freeze({ row: 2, frames: 12, fps: 18, loop: true }),
+      fire: Object.freeze({ row: 3, frames: 6, fps: 20, loop: false }),
+      melee: Object.freeze({ row: 4, frames: 8, fps: 16, loop: false }),
+      hurt: Object.freeze({ row: 5, frames: 5, fps: 14, loop: false }),
+      death: Object.freeze({ row: 6, frames: 12, fps: 12, loop: false })
     })
   }),
-  walker: infectedAtlas("walker", 36),
-  runner: infectedAtlas("runner", 34, {
-    idle: Object.freeze({ row: 0, frames: 4, fps: 6, loop: true }),
-    move: Object.freeze({ row: 1, frames: 8, fps: 14, loop: true }),
-    attack: Object.freeze({ row: 2, frames: 6, fps: 12, loop: false }),
-    hurt: Object.freeze({ row: 3, frames: 4, fps: 16, loop: false }),
-    death: Object.freeze({ row: 4, frames: 8, fps: 12, loop: false })
+  walker: Object.freeze({
+    id: "walker",
+    src: `${SPRITE_ROOT}/infected-walker.png`,
+    cell: 96,
+    directions: 1,
+    displaySize: 36,
+    anchorY: 0.5,
+    clips: Object.freeze({
+      idle: Object.freeze({ row: 0, frames: 8, fps: 6, loop: true }),
+      move: Object.freeze({ row: 1, frames: 12, fps: 9, loop: true }),
+      attack: Object.freeze({ row: 2, frames: 8, fps: 12, loop: false }),
+      hurt: Object.freeze({ row: 3, frames: 5, fps: 14, loop: false }),
+      death: Object.freeze({ row: 4, frames: 12, fps: 12, loop: false })
+    })
   }),
-  brute: infectedAtlas("brute", 48, {
-    idle: Object.freeze({ row: 0, frames: 4, fps: 3, loop: true }),
-    move: Object.freeze({ row: 1, frames: 8, fps: 6, loop: true }),
-    attack: Object.freeze({ row: 2, frames: 8, fps: 8, loop: false }),
-    hurt: Object.freeze({ row: 3, frames: 4, fps: 12, loop: false })
+  runner: Object.freeze({
+    id: "runner",
+    src: `${SPRITE_ROOT}/infected-runner.png`,
+    cell: 96,
+    directions: 1,
+    displaySize: 34,
+    anchorY: 0.5,
+    clips: Object.freeze({
+      idle: Object.freeze({ row: 0, frames: 8, fps: 8, loop: true }),
+      move: Object.freeze({ row: 1, frames: 12, fps: 18, loop: true }),
+      attack: Object.freeze({ row: 2, frames: 8, fps: 16, loop: false }),
+      hurt: Object.freeze({ row: 3, frames: 5, fps: 14, loop: false }),
+      death: Object.freeze({ row: 4, frames: 12, fps: 12, loop: false })
+    })
   }),
-  screamer: infectedAtlas("screamer", 42, {
-    move: Object.freeze({ row: 1, frames: 8, fps: 9, loop: true }),
-    attack: Object.freeze({ row: 2, frames: 6, fps: 10, loop: false }),
-    special: Object.freeze({ row: 5, frames: 8, fps: 14, loop: false })
+  brute: Object.freeze({
+    id: "brute",
+    src: `${SPRITE_ROOT}/infected-brute.png`,
+    cell: 96,
+    directions: 1,
+    displaySize: 48,
+    anchorY: 0.5,
+    clips: Object.freeze({
+      idle: Object.freeze({ row: 0, frames: 8, fps: 4, loop: true }),
+      move: Object.freeze({ row: 1, frames: 12, fps: 7, loop: true }),
+      attack: Object.freeze({ row: 2, frames: 8, fps: 9, loop: false }),
+      hurt: Object.freeze({ row: 3, frames: 5, fps: 14, loop: false }),
+      death: Object.freeze({ row: 4, frames: 12, fps: 12, loop: false })
+    })
   }),
-  spitter: infectedAtlas("spitter", 42, {
-    move: Object.freeze({ row: 1, frames: 8, fps: 7, loop: true }),
-    attack: Object.freeze({ row: 2, frames: 6, fps: 9, loop: false }),
-    special: Object.freeze({ row: 5, frames: 8, fps: 14, loop: false })
+  screamer: Object.freeze({
+    id: "screamer",
+    src: `${SPRITE_ROOT}/infected-screamer.png`,
+    cell: 96,
+    directions: 1,
+    displaySize: 42,
+    anchorY: 0.5,
+    clips: Object.freeze({
+      idle: Object.freeze({ row: 0, frames: 8, fps: 6, loop: true }),
+      move: Object.freeze({ row: 1, frames: 12, fps: 10, loop: true }),
+      attack: Object.freeze({ row: 2, frames: 8, fps: 12, loop: false }),
+      hurt: Object.freeze({ row: 3, frames: 5, fps: 14, loop: false }),
+      death: Object.freeze({ row: 4, frames: 12, fps: 12, loop: false }),
+      special: Object.freeze({ row: 5, frames: 10, fps: 14, loop: false })
+    })
   }),
-  armored: infectedAtlas("armored", 52, {
-    idle: Object.freeze({ row: 0, frames: 4, fps: 3, loop: true }),
-    move: Object.freeze({ row: 1, frames: 8, fps: 5, loop: true }),
-    attack: Object.freeze({ row: 2, frames: 8, fps: 8, loop: false }),
-    hurt: Object.freeze({ row: 3, frames: 5, fps: 12, loop: false }),
-    death: Object.freeze({ row: 4, frames: 8, fps: 9, loop: false })
+  spitter: Object.freeze({
+    id: "spitter",
+    src: `${SPRITE_ROOT}/infected-spitter.png`,
+    cell: 96,
+    directions: 1,
+    displaySize: 42,
+    anchorY: 0.5,
+    clips: Object.freeze({
+      idle: Object.freeze({ row: 0, frames: 8, fps: 6, loop: true }),
+      move: Object.freeze({ row: 1, frames: 12, fps: 8, loop: true }),
+      attack: Object.freeze({ row: 2, frames: 8, fps: 12, loop: false }),
+      hurt: Object.freeze({ row: 3, frames: 5, fps: 14, loop: false }),
+      death: Object.freeze({ row: 4, frames: 12, fps: 12, loop: false }),
+      special: Object.freeze({ row: 5, frames: 10, fps: 14, loop: false })
+    })
   }),
-  alpha: infectedAtlas("alpha", 66, {
-    idle: Object.freeze({ row: 0, frames: 6, fps: 4, loop: true }),
-    move: Object.freeze({ row: 1, frames: 8, fps: 7, loop: true }),
-    attack: Object.freeze({ row: 2, frames: 8, fps: 10, loop: false }),
-    hurt: Object.freeze({ row: 3, frames: 5, fps: 14, loop: false }),
-    death: Object.freeze({ row: 4, frames: 12, fps: 10, loop: false })
+  armored: Object.freeze({
+    id: "armored",
+    src: `${SPRITE_ROOT}/infected-armored.png`,
+    cell: 96,
+    directions: 1,
+    displaySize: 52,
+    anchorY: 0.5,
+    clips: Object.freeze({
+      idle: Object.freeze({ row: 0, frames: 8, fps: 4, loop: true }),
+      move: Object.freeze({ row: 1, frames: 12, fps: 6, loop: true }),
+      attack: Object.freeze({ row: 2, frames: 8, fps: 9, loop: false }),
+      hurt: Object.freeze({ row: 3, frames: 5, fps: 14, loop: false }),
+      death: Object.freeze({ row: 4, frames: 12, fps: 12, loop: false })
+    })
+  }),
+  alpha: Object.freeze({
+    id: "alpha",
+    src: `${SPRITE_ROOT}/infected-alpha.png`,
+    cell: 96,
+    directions: 1,
+    displaySize: 66,
+    anchorY: 0.5,
+    clips: Object.freeze({
+      idle: Object.freeze({ row: 0, frames: 8, fps: 5, loop: true }),
+      move: Object.freeze({ row: 1, frames: 12, fps: 8, loop: true }),
+      attack: Object.freeze({ row: 2, frames: 8, fps: 11, loop: false }),
+      hurt: Object.freeze({ row: 3, frames: 5, fps: 14, loop: false }),
+      death: Object.freeze({ row: 4, frames: 14, fps: 11, loop: false })
+    })
   }),
   vehicle: Object.freeze({
     id: "vehicle",
@@ -90,9 +138,46 @@ export const SPRITE_ATLASES = Object.freeze({
     anchorY: 0.5,
     clips: Object.freeze({
       parked: Object.freeze({ row: 0, frames: 1, fps: 1, loop: false }),
-      idle: Object.freeze({ row: 1, frames: 4, fps: 6, loop: true }),
-      drive: Object.freeze({ row: 2, frames: 6, fps: 12, loop: true }),
+      idle: Object.freeze({ row: 1, frames: 4, fps: 8, loop: true }),
+      drive: Object.freeze({ row: 2, frames: 6, fps: 14, loop: true }),
       disabled: Object.freeze({ row: 3, frames: 1, fps: 1, loop: false })
+    })
+  }),
+  // Survivants non joueurs : patrouilles décoratives dans l'enceinte.
+  "npc-guard": Object.freeze({
+    id: "npc-guard",
+    src: `${SPRITE_ROOT}/npc-guard.png`,
+    cell: 96,
+    directions: 1,
+    displaySize: 40,
+    anchorY: 0.5,
+    clips: Object.freeze({
+      idle: Object.freeze({ row: 0, frames: 8, fps: 5, loop: true }),
+      walk: Object.freeze({ row: 1, frames: 12, fps: 10, loop: true })
+    })
+  }),
+  "npc-medic": Object.freeze({
+    id: "npc-medic",
+    src: `${SPRITE_ROOT}/npc-medic.png`,
+    cell: 96,
+    directions: 1,
+    displaySize: 40,
+    anchorY: 0.5,
+    clips: Object.freeze({
+      idle: Object.freeze({ row: 0, frames: 8, fps: 5, loop: true }),
+      walk: Object.freeze({ row: 1, frames: 12, fps: 10, loop: true })
+    })
+  }),
+  "npc-worker": Object.freeze({
+    id: "npc-worker",
+    src: `${SPRITE_ROOT}/npc-worker.png`,
+    cell: 96,
+    directions: 1,
+    displaySize: 40,
+    anchorY: 0.5,
+    clips: Object.freeze({
+      idle: Object.freeze({ row: 0, frames: 8, fps: 5, loop: true }),
+      walk: Object.freeze({ row: 1, frames: 12, fps: 10, loop: true })
     })
   })
 });
@@ -179,7 +264,7 @@ export function stableAnimationOffset(id) {
 
 export function spriteScaleForZoom(zoom) {
   const normalized = Number(zoom ?? 17);
-  return Math.max(0.72, Math.min(1.12, 0.88 + (normalized - 17) * 0.08));
+  return Math.max(0.72, Math.min(1.6, 0.88 + (normalized - 17) * 0.22));
 }
 
 export function frameIndexForClip(clip, nowMs, options = {}) {
@@ -194,7 +279,24 @@ export function frameIndexForClip(clip, nowMs, options = {}) {
   return Math.floor((nowMs / 1000 + offset) * clip.fps) % clip.frames;
 }
 
-export function drawSpriteFrame(ctx, atlasId, clipId, heading, nowMs, options = {}) {
+let currentViewBearing = 0;
+
+/**
+ * Cap de la caméra (0 = nord en haut) pendant le dessin d'une couche : les
+ * caps du monde sont convertis en caps à l'écran.
+ * @param {number} bearing
+ */
+export function setViewBearing(bearing) {
+  currentViewBearing = Number.isFinite(bearing) ? bearing : 0;
+}
+
+/** Cap du monde → cap à l'écran pour la caméra courante. */
+export function viewHeading(heading) {
+  return heading - currentViewBearing;
+}
+
+export function drawSpriteFrame(ctx, atlasId, clipId, worldHeading, nowMs, options = {}) {
+  const heading = Number.isFinite(worldHeading) ? viewHeading(worldHeading) : worldHeading;
   const atlas = SPRITE_ATLASES[atlasId];
   const clip = atlas?.clips?.[clipId];
   const record = atlas ? imageRecords.get(atlas.id) : null;
@@ -233,4 +335,29 @@ export function drawSpriteFrame(ctx, atlasId, clipId, heading, nowMs, options = 
   }
   ctx.restore();
   return true;
+}
+
+const headingRecords = new Map();
+
+/**
+ * Cap affiché lissé (chemin angulaire le plus court) pour que les acteurs
+ * pivotent sans à-coups. Purement visuel : aucune donnée de jeu n'est modifiée.
+ * @param {string} key
+ * @param {number} target
+ * @param {number} nowMs
+ * @param {boolean} [reducedMotion]
+ */
+export function smoothedHeading(key, target, nowMs, reducedMotion = false) {
+  const goal = Number.isFinite(target) ? target : 0;
+  const record = headingRecords.get(key);
+  if (!record || reducedMotion || !Number.isFinite(nowMs)) {
+    headingRecords.set(key, { value: goal, time: nowMs });
+    if (headingRecords.size > 400) headingRecords.delete(headingRecords.keys().next().value);
+    return goal;
+  }
+  const dt = Math.max(0, Math.min(0.25, (nowMs - record.time) / 1000));
+  const delta = Math.atan2(Math.sin(goal - record.value), Math.cos(goal - record.value));
+  record.value += delta * (1 - Math.exp(-dt * 14));
+  record.time = nowMs;
+  return record.value;
 }

@@ -4,7 +4,13 @@ const SURVIVOR_PORTRAITS = Object.freeze([
   "./src/assets/visuals/survivor-03.webp",
   "./src/assets/visuals/survivor-04.webp",
   "./src/assets/visuals/survivor-05.webp",
-  "./src/assets/visuals/survivor-06.webp"
+  "./src/assets/visuals/survivor-06.webp",
+  "./src/assets/visuals/survivor-07.webp",
+  "./src/assets/visuals/survivor-08.webp",
+  "./src/assets/visuals/survivor-09.webp",
+  "./src/assets/visuals/survivor-10.webp",
+  "./src/assets/visuals/survivor-11.webp",
+  "./src/assets/visuals/survivor-12.webp"
 ]);
 
 export const VISUAL_ASSETS = Object.freeze({

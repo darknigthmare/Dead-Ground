@@ -20,6 +20,12 @@ import {
   resetGoogleMapsLoader
 } from "./maps/google-map.js";
 import { FallbackMapAdapter } from "./maps/fallback-map.js";
+import { OsmMapAdapter } from "./maps/osm-map.js";
+import { normalizeOsmPlaces } from "./osm.js";
+import { preloadMapArt } from "./art.js";
+
+// Zoom d’ouverture d’une partie : assez près pour lire les sprites animés.
+const GAME_START_ZOOM = 20;
 import {
   preloadSpriteAtlases,
   spriteAtlasStatus
@@ -76,7 +82,7 @@ const ui = new GameUI(appRoot, {
   travelToPoi: (id) => {
     if (engine?.travelToPoi(id)) {
       const poi = currentState.pois.find((item) => item.id === id);
-      if (poi) mapAdapter?.panTo(poi.pos);
+      if (poi) focusPoi(poi);
     }
   },
   dismissNotification: (id) => engine?.dismissNotification(id),
@@ -95,6 +101,7 @@ const ui = new GameUI(appRoot, {
   exportSave: () => currentState && exportSave(currentState),
   importSave: (file) => handleImport(file),
   toggleSound: () => toggleSound(),
+  toggleView: () => toggleView(),
   quitToMenu: () => quitToMenu(),
   restart: () => restartGame()
 });
@@ -104,6 +111,7 @@ await initialize();
 async function initialize() {
   ui.setLoading(true);
   ui.renderSetup({ selectedStart, hasSave: hasSave(), settings });
+  preloadMapArt();
   await Promise.all([
     initializeMap(),
     preloadSpriteAtlases()
@@ -127,7 +135,8 @@ async function initializeMap({ preserveView = false } = {}) {
     onClick: handleMapClick,
     onStatus: (status) => ui.setMapStatus(status),
     seed: currentState?.seed ?? 1337,
-    reducedMotion: settings.reducedMotion
+    reducedMotion: settings.reducedMotion,
+    immersive: settings.immersiveView === true
   };
 
   if (settings.googleMapsApiKey) {
@@ -138,6 +147,8 @@ async function initializeMap({ preserveView = false } = {}) {
       mapAdapter = new FallbackMapAdapter(options);
       ui.showToast("warning", "Satellite indisponible", error.message || "Vérifiez la clé et ses restrictions.");
     }
+  } else if (settings.openStreetMap !== false) {
+    mapAdapter = new OsmMapAdapter(options);
   } else {
     mapAdapter = new FallbackMapAdapter(options);
   }
@@ -175,24 +186,27 @@ function handleMapClick(position) {
 
 async function startNewGame(difficultyId, forcedStart = selectedStart) {
   let realPois = [];
-  const canSearchRealPlaces = Boolean(settings.googleMapsApiKey && mapAdapter?.searchNearbyPois);
+  const osmProvider = mapAdapter?.provider === "osm";
+  const canSearchRealPlaces = Boolean((settings.googleMapsApiKey || osmProvider) && mapAdapter?.searchNearbyPois);
 
   if (canSearchRealPlaces) {
     ui.setLoading(true, "Analyse des bâtiments et commerces réels autour de la base…");
     try {
       const rawPlaces = await mapAdapter.searchNearbyPois(forcedStart, { radius: 1500, maxResultCount: 20 });
-      realPois = normalizeGooglePlaces(rawPlaces, forcedStart, { maxCount: 22 });
+      realPois = osmProvider
+        ? normalizeOsmPlaces(rawPlaces, forcedStart, { maxCount: 22 })
+        : normalizeGooglePlaces(rawPlaces, forcedStart, { maxCount: 22 });
       if (realPois.length > 0) {
         ui.showToast(
           "success",
           "Zone réelle analysée",
-          `${realPois.length} lieux Google transformés en objectifs d’exploration.`
+          `${realPois.length} lieux ${osmProvider ? "OpenStreetMap" : "Google"} transformés en objectifs d’exploration.`
         );
       } else {
         ui.showToast("info", "Aucun lieu exploitable", "Le monde sera complété par la génération procédurale.");
       }
     } catch (error) {
-      console.warn("Recherche Google Places indisponible, utilisation du monde hybride de secours.", error);
+      console.warn(`Recherche ${osmProvider ? "Overpass" : "Google Places"} indisponible, utilisation du monde hybride de secours.`, error);
       ui.showToast(
         "warning",
         "Lieux réels indisponibles",
@@ -228,7 +242,7 @@ function launchState(state) {
   ui.setPhase("game");
   mapAdapter.setMode("game");
   mapAdapter.setSnapshot(state);
-  mapAdapter.panTo(state.player.pos, 18);
+  mapAdapter.panTo(state.player.pos, GAME_START_ZOOM);
 
   engine = new GameEngine(state, {
     onFrame: (nextState, renderMetadata) => {
@@ -276,8 +290,14 @@ function selectPoi(id) {
   }
   if (engine.selectPoi(id)) {
     const poi = currentState.pois.find((item) => item.id === id);
-    if (poi) mapAdapter?.panTo(poi.pos);
+    if (poi) focusPoi(poi);
   }
+}
+
+/** Montre un lieu : la vue carte s'y centre, la vue immersive reste derrière le survivant (balise dorée). */
+function focusPoi(poi) {
+  if (mapAdapter?.camera) return;
+  mapAdapter?.panTo(poi.pos);
 }
 
 async function searchLocation(query) {
@@ -327,6 +347,7 @@ async function locatePlayer() {
 
 async function applySettings(nextSettings) {
   const keyChanged = nextSettings.googleMapsApiKey !== settings.googleMapsApiKey;
+  const providerChanged = (nextSettings.openStreetMap !== false) !== (settings.openStreetMap !== false);
   settings = { ...settings, ...nextSettings };
   saveSettings(settings);
   sound.setEnabled(settings.soundEnabled);
@@ -335,9 +356,11 @@ async function applySettings(nextSettings) {
   ui.renderSetup({ selectedStart, hasSave: hasSave(), settings });
   if (currentState) ui.renderGame(currentState, settings);
 
-  if (keyChanged) {
-    const loaderReset = resetGoogleMapsLoader({ reloadIfLoaded: true });
-    if (loaderReset.reloading) return;
+  if (keyChanged || providerChanged) {
+    if (keyChanged) {
+      const loaderReset = resetGoogleMapsLoader({ reloadIfLoaded: true });
+      if (loaderReset.reloading) return;
+    }
     ui.setLoading(true, "Reconfiguration du moteur cartographique…");
     try {
       await initializeMap({ preserveView: true });
@@ -345,7 +368,7 @@ async function applySettings(nextSettings) {
       ui.setLoading(false);
     }
   }
-  ui.showToast("success", "Paramètres enregistrés", keyChanged ? "Le fournisseur cartographique a été rechargé." : "Configuration appliquée.");
+  ui.showToast("success", "Paramètres enregistrés", keyChanged || providerChanged ? "Le fournisseur cartographique a été rechargé." : "Configuration appliquée.");
 }
 
 function toggleSound() {
@@ -354,6 +377,21 @@ function toggleSound() {
   sound.setEnabled(settings.soundEnabled);
   if (settings.soundEnabled) sound.unlock().then(() => sound.play("loot")).catch(() => {});
   ui.showToast("info", "Audio", settings.soundEnabled ? "Effets sonores activés." : "Effets sonores coupés.");
+}
+
+function toggleView() {
+  if (!mapAdapter?.setImmersive) {
+    ui.showToast("info", "Vue immersive", "Disponible avec OpenStreetMap ou le terrain de secours.");
+    return;
+  }
+  settings.immersiveView = !settings.immersiveView;
+  saveSettings(settings);
+  mapAdapter.setImmersive(settings.immersiveView);
+  if (currentState) {
+    mapAdapter.panTo(currentState.player.pos);
+    ui.renderGame(currentState, settings);
+  }
+  ui.showToast("info", "Caméra", settings.immersiveView ? "Vue immersive : caméra derrière le survivant." : "Vue carte : vue du dessus.");
 }
 
 function markTutorialSeen() {
@@ -421,6 +459,10 @@ function installKeyboardControls() {
       engine.useAntidote();
     } else if (key === "v" && !event.repeat) {
       engine.toggleVehicle();
+    } else if (key === "c" && !event.repeat) {
+      toggleView();
+    } else if (key === "q" || key === "e") {
+      mapAdapter?.rotateBy?.((key === "e" ? 1 : -1) * (Math.PI / 12));
     } else if (key === "a" && !event.repeat) {
       engine.toggleAutoFire();
     } else if (key === "r") {
