@@ -42,6 +42,7 @@ const required = [
   "service-worker.js",
   "src/main.js",
   "src/constants.js",
+  "src/arsenal.js",
   "src/geo.js",
   "src/rng.js",
   "src/world.js",

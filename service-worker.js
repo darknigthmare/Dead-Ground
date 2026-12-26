@@ -17,6 +17,7 @@ const APP_SHELL = [
   "./og-cover.jpg",
   "./src/main.js",
   "./src/constants.js",
+  "./src/arsenal.js",
   "./src/geo.js",
   "./src/rng.js",
   "./src/world.js",

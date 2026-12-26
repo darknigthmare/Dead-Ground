@@ -1,3 +1,4 @@
+import { activeSkin } from "./arsenal.js";
 import { artImage, MAP_ART, PROP_ART, SKY_ART, UPRIGHT_ART, UPRIGHT_CELL, UPRIGHT_CLIPS } from "./art.js";
 import { groundToScreen3 } from "./perspective.js";
 import { drawWeatherForeground, nightDarkness } from "./renderer.js";
@@ -191,10 +192,12 @@ function idOffset(id) {
 
 /**
  * Image d'une figurine pour le rendu WebGL : cadre de l'atlas, miroir,
- * teinte (blessure, alpha) et luminosité de nuit.
+ * teinte (blessure, alpha, skin du joueur), lueur additive `emissive`
+ * (skin du joueur, [0, 0, 0] sinon) et luminosité de nuit.
  */
 export function figureFrame(figure, state, options = {}) {
   const darkness = nightDarkness(state?.totalMinutes ?? 0);
+  const skin = figure.player ? activeSkin(state) : null;
   const frame = uprightFrame(figure, options.animationTimeMs ?? 0, idOffset(figure.id), options.reducedMotion);
   const image = artImage(frame.src);
   return {
@@ -204,7 +207,8 @@ export function figureFrame(figure, state, options = {}) {
     sw: UPRIGHT_CELL.width,
     sh: UPRIGHT_CELL.height,
     flip: figure.front ? Math.sin(figure.heading) > 0.15 : Math.sin(figure.heading) < -0.15,
-    tint: figure.hurt ? [1, 0.2, 0.18, 0.55] : figure.boss ? [1, 0.25, 0.3, 0.18] : [0, 0, 0, 0],
+    tint: figure.hurt ? [1, 0.2, 0.18, 0.55] : figure.boss ? [1, 0.25, 0.3, 0.18] : skin ? [...skin.tint] : [0, 0, 0, 0],
+    emissive: skin && !figure.hurt ? [...skin.emissive] : [0, 0, 0],
     bright: figure.player ? 1 - darkness * 0.25 : 1 - darkness * 0.55
   };
 }
@@ -240,6 +244,10 @@ function drawFigures(ctx, camera, figures, state, options, marksOnly = false) {
     const filters = [];
     if (lit < 0.99) filters.push(`brightness(${lit.toFixed(2)})`);
     if (figure.hurt) filters.push("sepia(1) saturate(4) hue-rotate(-40deg)");
+    else if (figure.player) {
+      const skinFilter = activeSkin(state).filter;
+      if (skinFilter && skinFilter !== "none") filters.push(skinFilter);
+    }
     if (figure.boss) filters.push("drop-shadow(0 0 6px rgba(255,34,61,.85))");
     else if (figure.player) filters.push("drop-shadow(0 0 4px rgba(216,255,122,.55))");
     if (!marksOnly) {

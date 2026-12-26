@@ -1,5 +1,8 @@
 import {
   CRAFTING_RECIPES,
+  MELEE_WEAPONS,
+  SKINS,
+  WEAPONS,
   DIFFICULTIES,
   EVACUATION_BEACON_COST,
   MAX_LOG_ENTRIES,
@@ -36,10 +39,10 @@ import {
   poiById,
   rollPoiLoot
 } from "./world.js";
+import { activeMeleeWeapon, activeWeapon, isUnlocked, nextWeaponId, weaponRange } from "./arsenal.js";
 
 const PLAYER_WALK_SPEED = 4.8;
 const PLAYER_SPRINT_SPEED = 8.8;
-const PLAYER_FIRE_RANGE = 82;
 const PLAYER_MELEE_RANGE = 4.4;
 const POI_INTERACTION_RANGE = 27;
 const OUTPOST_SAFE_RADIUS = 48;
@@ -247,9 +250,37 @@ export class GameEngine {
     return this.performShot({ automated: false });
   }
 
+  /**
+   * Équipe une arme à feu, une arme de mêlée ou un skin débloqué.
+   * @param {"weapon" | "melee" | "skin"} kind
+   * @param {string} id
+   */
+  equip(kind, id) {
+    const catalogs = { weapon: WEAPONS, melee: MELEE_WEAPONS, skin: SKINS };
+    const fields = { weapon: "weapon", melee: "meleeWeapon", skin: "skin" };
+    const catalog = catalogs[kind];
+    if (!catalog || !Object.hasOwn(catalog, id)) return false;
+    if (!isUnlocked(kind, id, this.state)) {
+      this.notify("warning", "Verrouillé", `${catalog[id].label} : ${catalog[id].requirement}.`);
+      return false;
+    }
+    if (this.state.player[fields[kind]] === id) return true;
+    this.state.player[fields[kind]] = id;
+    this.notify("info", kind === "skin" ? "Tenue équipée" : "Arme équipée", catalog[id].label);
+    this.hooks.onChange(this.state);
+    return true;
+  }
+
+  /** Passe à l'arme à feu débloquée suivante. */
+  cycleWeapon() {
+    if (!this.canAcceptCommand()) return false;
+    return this.equip("weapon", nextWeaponId(this.state));
+  }
+
   melee() {
     const state = this.state;
-    if (!this.canAcceptCommand() || state.player.meleeCooldown > 0 || state.player.stamina < 9 || state.vehicle.active) return false;
+    const meleeWeapon = activeMeleeWeapon(state);
+    if (!this.canAcceptCommand() || state.player.meleeCooldown > 0 || state.player.stamina < meleeWeapon.stamina || state.vehicle.active) return false;
     const nearest = closestEntity(
       state.player.pos,
       state.zombies,
@@ -260,12 +291,12 @@ export class GameEngine {
       return false;
     }
 
-    const damage = 31 + state.base.structures.workshop * 4 + (this.hasResearch("ballistics") ? 5 : 0);
+    const damage = meleeWeapon.damage + state.base.structures.workshop * 4 + (this.hasResearch("ballistics") ? 5 : 0);
     const actionHeading = bearingRadians(state.player.pos, nearest.entity.pos);
-    state.player.stamina = Math.max(0, state.player.stamina - 9);
-    state.player.meleeCooldown = 0.72;
+    state.player.stamina = Math.max(0, state.player.stamina - meleeWeapon.stamina);
+    state.player.meleeCooldown = meleeWeapon.cooldown;
     state.player.heading = actionHeading;
-    state.noise = clamp(state.noise + 4, 0, 100);
+    state.noise = clamp(state.noise + meleeWeapon.noise, 0, 100);
     this.damageZombie(nearest.entity, damage, "melee");
     this.addEffect("melee", state.player.pos, nearest.entity.pos, 0.18);
     this.addEffect("actor-action", state.player.pos, nearest.entity.pos, 0.58, {
@@ -1514,10 +1545,11 @@ export class GameEngine {
     if (state.status !== "playing") return;
 
     if (state.autoFire && state.player.fireCooldown <= 0) {
+      const range = weaponRange(activeWeapon(state));
       const nearest = closestEntity(
         state.player.pos,
         state.zombies,
-        (zombie) => !zombie.dead && distanceMeters(state.player.pos, zombie.pos) <= PLAYER_FIRE_RANGE
+        (zombie) => !zombie.dead && distanceMeters(state.player.pos, zombie.pos) <= range
       );
       if (nearest) this.performShot({ automated: true, target: nearest.entity });
     }
@@ -1664,8 +1696,12 @@ export class GameEngine {
   performShot(options = {}) {
     const { automated = false, target = null } = options;
     const { state } = this;
-    if (!this.canAcceptCommand() || state.player.fireCooldown > 0 || state.resources.ammo <= 0) {
-      if (!automated && state.resources.ammo <= 0) this.notify("danger", "Chargeur vide", "Trouvez des munitions.");
+    const weapon = activeWeapon(state);
+    const range = weaponRange(weapon);
+    if (!this.canAcceptCommand() || state.player.fireCooldown > 0 || state.resources.ammo < weapon.ammo) {
+      if (!automated && state.resources.ammo < weapon.ammo) {
+        this.notify("danger", state.resources.ammo <= 0 ? "Chargeur vide" : "Munitions insuffisantes", state.resources.ammo <= 0 ? "Trouvez des munitions." : `${weapon.label} : ${weapon.ammo} munitions par tir.`);
+      }
       return false;
     }
 
@@ -1674,42 +1710,70 @@ export class GameEngine {
       : closestEntity(
           state.player.pos,
           state.zombies,
-          (zombie) => !zombie.dead && distanceMeters(state.player.pos, zombie.pos) <= PLAYER_FIRE_RANGE
+          (zombie) => !zombie.dead && distanceMeters(state.player.pos, zombie.pos) <= range
         );
 
-    if (!nearest || nearest.distance > PLAYER_FIRE_RANGE) {
-      if (!automated) this.notify("warning", "Aucune cible", "Aucun infecté à portée de tir.");
+    if (!nearest || nearest.distance > range) {
+      if (!automated) this.notify("warning", "Aucune cible", `Aucun infecté à portée (${weapon.label} : ${Math.round(range)} m).`);
       return false;
     }
 
     const difficulty = DIFFICULTIES[state.difficultyId] ?? DIFFICULTIES.normal;
     const weather = this.weatherConfig();
-    const workshopBonus = state.base.structures.workshop * 3.5;
+    const workshopBonus = state.base.structures.workshop * 3.5 * (weapon.damage / 34);
     const researchMultiplier = this.hasResearch("ballistics") ? 1.22 : 1;
-    const critical = this.random() < 0.12 + state.base.structures.workshop * 0.025;
-    const hitChance = clamp(weather.accuracy + (this.hasResearch("ballistics") ? 0.08 : 0), 0.55, 1);
-    const damage = (34 + workshopBonus) * difficulty.playerDamage * researchMultiplier * (critical ? 1.8 : 1);
-    state.resources.ammo -= 1;
-    state.player.fireCooldown = automated ? 0.68 : 0.42;
+    const criticalChance = Math.max(0, 0.12 + state.base.structures.workshop * 0.025 + weapon.criticalBonus);
+    const hitChance = clamp(weather.accuracy + weapon.accuracy + (this.hasResearch("ballistics") ? 0.08 : 0), 0.55 + Math.min(0, weapon.accuracy), 1);
+    const baseDamage = (weapon.damage + workshopBonus) * difficulty.playerDamage * researchMultiplier;
+    const recovered = weapon.recoverChance > 0 && this.random() < weapon.recoverChance;
+    if (!recovered) state.resources.ammo -= weapon.ammo;
+    state.player.fireCooldown = automated ? weapon.autoCooldown : weapon.cooldown;
     state.player.heading = bearingRadians(state.player.pos, nearest.entity.pos);
-    state.noise = clamp(state.noise + (automated ? 7 : 10) * weather.playerNoise, 0, 100);
-    state.threat = clamp(state.threat + 0.35, 0, 100);
+    state.noise = clamp(state.noise + (automated ? 7 : 10) * weapon.noise * weather.playerNoise, 0, 100);
+    state.threat = clamp(state.threat + 0.35 * Math.min(1, weapon.noise), 0, 100);
     this.addEffect("actor-action", state.player.pos, nearest.entity.pos, 0.34, {
       actorId: "player",
       animation: "fire",
       heading: state.player.heading
     });
 
-    if (this.random() <= hitChance) {
-      this.damageZombie(nearest.entity, damage, "gun");
-      this.addEffect("tracer", state.player.pos, nearest.entity.pos, 0.14);
-    } else {
-      const miss = destinationPoint(nearest.entity.pos, this.randomBetween(0, Math.PI * 2), this.randomBetween(5, 13));
-      this.addEffect("tracer", state.player.pos, miss, 0.14);
-      if (!automated) this.notify("warning", "Tir manqué", `${WEATHER_TYPES[state.weather.type].label} réduit la précision.`);
+    const targets = [nearest.entity, ...this.coneTargets(nearest.entity, weapon, range)];
+    let missed = false;
+    for (const zombie of targets) {
+      const critical = this.random() < criticalChance;
+      if (this.random() <= hitChance) {
+        this.damageZombie(zombie, baseDamage * (critical ? 1.8 : 1), "gun");
+        this.addEffect("tracer", state.player.pos, zombie.pos, 0.14, { weapon: weapon.id });
+      } else {
+        missed = true;
+        const miss = destinationPoint(zombie.pos, this.randomBetween(0, Math.PI * 2), this.randomBetween(5, 13));
+        this.addEffect("tracer", state.player.pos, miss, 0.14, { weapon: weapon.id });
+      }
     }
-    this.hooks.onSound("shot");
+    if (missed && !automated && targets.length === 1) {
+      this.notify("warning", "Tir manqué", `${WEATHER_TYPES[state.weather.type].label} réduit la précision.`);
+    }
+    this.hooks.onSound(weapon.sound);
     return true;
+  }
+
+  /** Infectés supplémentaires touchés dans le cône d'une arme à dispersion. */
+  coneTargets(primary, weapon, range) {
+    const { state } = this;
+    if (weapon.targets <= 1 || weapon.coneDegrees <= 0) return [];
+    const aim = bearingRadians(state.player.pos, primary.pos);
+    const halfCone = (weapon.coneDegrees * Math.PI) / 360;
+    return state.zombies
+      .filter((zombie) => zombie !== primary && !zombie.dead)
+      .map((zombie) => ({ zombie, distance: distanceMeters(state.player.pos, zombie.pos) }))
+      .filter(({ zombie, distance }) => {
+        if (distance > range) return false;
+        const delta = Math.atan2(Math.sin(bearingRadians(state.player.pos, zombie.pos) - aim), Math.cos(bearingRadians(state.player.pos, zombie.pos) - aim));
+        return Math.abs(delta) <= halfCone;
+      })
+      .sort((a, b) => a.distance - b.distance)
+      .slice(0, weapon.targets - 1)
+      .map(({ zombie }) => zombie);
   }
 
   damageZombie(zombie, amount, source) {

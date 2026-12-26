@@ -1,15 +1,21 @@
 import {
   APP_VERSION,
   CAMPAIGN_SIGNAL_PARTS_REQUIRED,
+  DEFAULT_MELEE_WEAPON_ID,
+  DEFAULT_SKIN_ID,
+  DEFAULT_WEAPON_ID,
   DIFFICULTIES,
+  MELEE_WEAPONS,
   GAME_VERSION,
   MISSION_TYPES,
   POI_TYPES,
   RESEARCH_TECHS,
   RESOURCE_META,
+  SKINS,
   STRUCTURES,
   SURVIVOR_ROLES,
   TUTORIAL_STEPS,
+  WEAPONS,
   WEATHER_TYPES,
   ZOMBIE_TYPES
 } from "./constants.js";
@@ -245,7 +251,10 @@ export function migrateState(rawState) {
     atOutpostId: state.player?.atOutpostId ?? null,
     infection: clamp(finiteOr(state.player?.infection, 0), 0, 100),
     bleeding: Boolean(state.player?.bleeding),
-    injury: ["none", "sprain", "fracture"].includes(state.player?.injury) ? state.player.injury : "none"
+    injury: ["none", "sprain", "fracture"].includes(state.player?.injury) ? state.player.injury : "none",
+    weapon: catalogId(state.player?.weapon, WEAPONS, DEFAULT_WEAPON_ID),
+    meleeWeapon: catalogId(state.player?.meleeWeapon, MELEE_WEAPONS, DEFAULT_MELEE_WEAPON_ID),
+    skin: catalogId(state.player?.skin, SKINS, DEFAULT_SKIN_ID)
   };
   state.player.health = Math.min(state.player.maxHealth, state.player.health);
   state.player.stamina = Math.min(state.player.maxStamina, state.player.stamina);
@@ -492,6 +501,9 @@ export function validateMigratedState(state) {
     state.zombies.length <= MAX_ZOMBIES &&
     Array.isArray(state.logs) &&
     state.logs.length <= MAX_LOG_ENTRIES &&
+    Object.hasOwn(WEAPONS, state.player?.weapon ?? DEFAULT_WEAPON_ID) &&
+    Object.hasOwn(MELEE_WEAPONS, state.player?.meleeWeapon ?? DEFAULT_MELEE_WEAPON_ID) &&
+    Object.hasOwn(SKINS, state.player?.skin ?? DEFAULT_SKIN_ID) &&
     DIFFICULTIES[state.difficultyId]
   );
 }
@@ -1206,6 +1218,12 @@ function isSafeId(value) {
     value.length >= 1 &&
     value.length <= MAX_ID_LENGTH &&
     /^[a-zA-Z0-9_-]+$/.test(value);
+}
+
+/** Identifiant d'un catalogue d'arsenal (chaîne bornée connue) ou valeur par défaut. */
+function catalogId(value, catalog, fallback) {
+  const id = typeof value === "string" ? value.slice(0, 32) : "";
+  return Object.hasOwn(catalog, id) ? id : fallback;
 }
 
 function boundedString(value, maxLength, fallback = "") {

@@ -2,19 +2,23 @@ import {
   CRAFTING_RECIPES,
   DIFFICULTIES,
   EVACUATION_BEACON_COST,
+  MELEE_WEAPONS,
   MISSION_TYPES,
   OUTPOST_CLAIM_COST,
   POI_TYPES,
   RESEARCH_TECHS,
   RESOURCE_META,
+  SKINS,
   STRUCTURES,
   SURVIVOR_ROLES,
   TUTORIAL_STEPS,
   VEHICLE_DEFINITION,
   VEHICLE_INTERACTION_RANGE_METERS,
+  WEAPONS,
   WEATHER_TYPES,
   ZOMBIE_TYPES
 } from "./constants.js";
+import { activeMeleeWeapon, activeSkin, activeWeapon, isUnlocked, weaponRange } from "./arsenal.js";
 import {
   distanceMeters,
   formatClock,
@@ -146,6 +150,7 @@ export class GameUI {
             <button type="button" data-tab="expeditions">EXPÉDITIONS</button>
             <button type="button" data-tab="survivors">SURVIVANTS</button>
             <button type="button" data-tab="workshop">ATELIER</button>
+            <button type="button" data-tab="arsenal">ARSENAL</button>
             <button type="button" data-tab="research">RECHERCHE</button>
             <button type="button" data-tab="missions">MISSIONS</button>
             <button type="button" data-tab="journal">JOURNAL</button>
@@ -172,7 +177,7 @@ export class GameUI {
         </section>
 
         <section id="action-dock" class="action-dock hud-card game-only" aria-label="Actions">
-          <button type="button" data-action="fire"><span aria-hidden="true">${iconMarkup(ICON_ART.actions.fire, "◉")}</span><b>TIRER</b><small>Espace</small></button>
+          <button type="button" data-action="fire"><span aria-hidden="true">${iconMarkup(ICON_ART.actions.fire, "◉")}</span><b>TIRER</b><small id="fire-weapon-label">Espace</small></button>
           <button type="button" data-action="melee"><span aria-hidden="true">${iconMarkup(ICON_ART.actions.melee, "⌁")}</span><b>FRAPPER</b><small>F</small></button>
           <button type="button" data-action="heal"><span aria-hidden="true">${iconMarkup(ICON_ART.actions.heal, "✚")}</span><b>SOIGNER</b><small>1</small></button>
           <button type="button" data-action="antidote"><span aria-hidden="true">${iconMarkup(ICON_ART.actions.antidote, "⌬")}</span><b>ANTIDOTE</b><small>2</small></button>
@@ -361,6 +366,19 @@ export class GameUI {
       const structureButton = event.target.closest("[data-structure-id]");
       if (structureButton) {
         this.callbacks.buildStructure?.(structureButton.dataset.structureId);
+        return;
+      }
+
+      const equipButton = event.target.closest("[data-equip-kind]");
+      if (equipButton) {
+        const { equipKind, equipId } = equipButton.dataset;
+        this.callbacks.equip?.(equipKind, equipId);
+        if (this.latestGameState && this.activeTab === "arsenal") {
+          this.renderArsenalPanel(this.latestGameState);
+          this.lastPanelRender = performance.now();
+          this.panelContent.querySelector(`[data-equip-kind="${equipKind}"][data-equip-id="${equipId}"]`)?.focus({ preventScroll: true });
+        }
+        this.callbacks.requestRender?.();
         return;
       }
 
@@ -722,7 +740,15 @@ export class GameUI {
     const melee = actionDock.querySelector('[data-action="melee"]');
     const heal = actionDock.querySelector('[data-action="heal"]');
     const antidote = actionDock.querySelector('[data-action="antidote"]');
-    fire.disabled = state.resources.ammo <= 0 || state.player.fireCooldown > 0;
+    const weapon = activeWeapon(state);
+    fire.disabled = state.resources.ammo < weapon.ammo || state.player.fireCooldown > 0;
+    const fireLabel = `${weapon.short} · Espace`;
+    const fireSmall = fire.querySelector("small");
+    if (fireSmall.textContent !== fireLabel) {
+      fireSmall.textContent = fireLabel;
+      fire.setAttribute("aria-label", `Tirer : ${weapon.label} (Espace ; X pour changer d'arme)`);
+      fire.title = `${weapon.label} — X : arme suivante`;
+    }
     melee.disabled = state.player.stamina < 9 || state.player.meleeCooldown > 0 || state.vehicle.active;
     heal.disabled = (state.resources.medicine <= 0 && state.inventory.fieldKit <= 0) || (state.player.health >= state.player.maxHealth && !state.player.bleeding && state.player.injury === "none");
     antidote.disabled = state.inventory.antidote <= 0 || state.player.infection <= 0;
@@ -984,6 +1010,7 @@ export class GameUI {
       expeditions: () => this.renderExpeditionPanel(state),
       survivors: () => this.renderSurvivorPanel(state),
       workshop: () => this.renderWorkshopPanel(state),
+      arsenal: () => this.renderArsenalPanel(state),
       research: () => this.renderResearchPanel(state),
       missions: () => this.renderMissionPanel(state),
       journal: () => this.renderJournalPanel(state)
@@ -1160,6 +1187,38 @@ export class GameUI {
           const affordable = canAfford(state.resources, cost);
           return `<article class="recipe-card ${workshopOk && researchOk ? "" : "locked"}"><span aria-hidden="true">${iconMarkup(ICON_ART.recipes[id], recipe.icon)}</span><div><strong>${escapeHtml(recipe.label)}</strong><small>${escapeHtml(recipe.description)}</small><em>${!workshopOk ? `Atelier niveau ${recipe.minWorkshop} requis` : !researchOk ? `Recherche ${escapeHtml(RESEARCH_TECHS[researchId]?.label ?? researchId)}` : formatCost(cost)}</em></div><button type="button" data-recipe-id="${id}" ${!state.player.atBase || !workshopOk || !researchOk || !affordable ? "disabled" : ""}>FABRIQUER</button></article>`;
         }).join("")}
+      </div>
+    `;
+  }
+
+  renderArsenalPanel(state) {
+    const weapon = activeWeapon(state);
+    const meleeWeapon = activeMeleeWeapon(state);
+    const skin = activeSkin(state);
+    const card = (kind, id, entry, equipped, icon, detail) => {
+      const unlocked = isUnlocked(kind, id, state);
+      const status = equipped ? "Équipé" : unlocked ? detail : `Verrouillé · ${entry.requirement}`;
+      return `<article class="recipe-card arsenal-card ${unlocked ? "" : "locked"} ${equipped ? "equipped" : ""}">${icon}<div><strong>${escapeHtml(entry.label)}</strong><small>${escapeHtml(entry.description)}</small><em>${escapeHtml(status)}</em></div><button type="button" data-equip-kind="${kind}" data-equip-id="${id}" aria-pressed="${equipped}" aria-label="${escapeHtml(`${equipped ? "Équipé" : "Équiper"} : ${entry.label}`)}" ${unlocked ? "" : "disabled"}>${equipped ? "ÉQUIPÉ" : unlocked ? "ÉQUIPER" : "VERROUILLÉ"}</button></article>`;
+    };
+    const fireIcon = `<span aria-hidden="true">${iconMarkup(ICON_ART.actions.fire, "◉")}</span>`;
+    const meleeIcon = `<span aria-hidden="true">${iconMarkup(ICON_ART.actions.melee, "⌁")}</span>`;
+    this.panelContent.innerHTML = `
+      <div class="panel-title"><div><small>ÉQUIPEMENT DU SURVIVANT</small><h2>Arsenal</h2></div><span>${escapeHtml(weapon.short)} · ${escapeHtml(meleeWeapon.short)}</span></div>
+      <p class="panel-description">Touche X : arme à feu suivante. Les bonus d’atelier, de balistique, de difficulté et de météo s’appliquent à toutes les armes.</p>
+      <div class="panel-subtitle"><strong>ARMES À FEU</strong><span>${Math.floor(state.resources.ammo)} munitions</span></div>
+      <div class="recipe-list arsenal-list">
+        ${Object.entries(WEAPONS).map(([id, entry]) => card("weapon", id, entry, weapon.id === id, fireIcon,
+          `${Math.round(weaponRange(entry))} m · ${entry.ammo} mun. · ${entry.noise < 0.5 ? "silencieuse" : entry.noise > 1.5 ? "très bruyante" : "bruyante"}`)).join("")}
+      </div>
+      <div class="panel-subtitle"><strong>MÊLÉE</strong><span>Touche F</span></div>
+      <div class="recipe-list arsenal-list">
+        ${Object.entries(MELEE_WEAPONS).map(([id, entry]) => card("melee", id, entry, meleeWeapon.id === id, meleeIcon,
+          `${entry.damage} dégâts · ${entry.stamina} endurance`)).join("")}
+      </div>
+      <div class="panel-subtitle"><strong>TENUES</strong><span>${Object.keys(SKINS).filter((id) => isUnlocked("skin", id, state)).length}/${Object.keys(SKINS).length} débloquées</span></div>
+      <div class="recipe-list arsenal-list">
+        ${Object.entries(SKINS).map(([id, entry]) => card("skin", id, entry, skin.id === id,
+          `<span class="arsenal-swatch" aria-hidden="true" style="--swatch:${entry.swatch}"></span>`, "Disponible")).join("")}
       </div>
     `;
   }
