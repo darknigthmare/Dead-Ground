@@ -1,6 +1,9 @@
 import {
   BASE_RADIUS_METERS,
   CAMPAIGN_SIGNAL_PARTS_REQUIRED,
+  DEFAULT_MELEE_WEAPON_ID,
+  DEFAULT_SKIN_ID,
+  DEFAULT_WEAPON_ID,
   DIFFICULTIES,
   GAME_VERSION,
   MISSION_TYPES,
@@ -166,7 +169,10 @@ export function createInitialState({ start, difficultyId = "normal", seed = unde
       invulnerability: 0,
       heading: 0,
       atBase: true,
-      atOutpostId: null
+      atOutpostId: null,
+      weapon: DEFAULT_WEAPON_ID,
+      meleeWeapon: DEFAULT_MELEE_WEAPON_ID,
+      skin: DEFAULT_SKIN_ID
     },
     resources: { ...difficulty.startingResources },
     inventory: { fieldKit: 1, repairKit: 0, trap: 0, antidote: 0 },

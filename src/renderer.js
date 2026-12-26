@@ -1,6 +1,7 @@
 import { POI_TYPES, ZOMBIE_TYPES } from "./constants.js";
 import { distanceMeters, latLngFromLocalMeters, localMeters, offsetMeters } from "./geo.js";
 import { artImage, DECOR_ART, FX_ART, ICON_ART, MAP_ART, PROP_ART, STRUCTURE_MAP_ART, TEXTURE_ART } from "./art.js";
+import { activeSkin } from "./arsenal.js";
 import { DECOR_CELL_METERS, decorAt, decorClear, decorZones } from "./decor.js";
 import {
   setViewBearing,
@@ -191,7 +192,7 @@ function drawNightLighting(ctx, project, state, viewport, options) {
     if (point) lights.push({ x: point.x, y: point.y, radius: 70 * scale, strength: .8, warm: true });
   }
   for (const effect of state.effects ?? []) {
-    if (effect.type !== "tracer" && effect.type !== "explosion") continue;
+    if ((effect.type !== "tracer" || effect.weapon === "crossbow") && effect.type !== "explosion") continue;
     const point = project(effect.type === "explosion" ? effect.to : effect.from);
     const fade = 1 - effectProgress(effect);
     if (point && fade > 0) lights.push({ x: point.x, y: point.y, radius: (effect.type === "explosion" ? 160 : 70) * scale, strength: fade, warm: true });
@@ -953,6 +954,8 @@ function drawPlayer(ctx, project, state, visible, options) {
     );
     if (conditionRatio < 0.35) drawVehicleSmoke(ctx, { x: 0, y: 0 }, conditionRatio, options.reducedMotion);
   } else {
+    const skinFilter = terminal || clip === "hurt" ? "none" : activeSkin(state).filter;
+    if (skinFilter !== "none") ctx.filter = skinFilter;
     spriteDrawn = drawSpriteFrame(ctx, "player", clip, heading, animationNow(options), {
       displaySize: 48 * scale,
       offset: stableAnimationOffset("player"),
@@ -961,6 +964,7 @@ function drawPlayer(ctx, project, state, visible, options) {
       tint: terminal ? COLORS.danger : "rgba(216,255,122,.75)",
       shadowBlur: 10
     });
+    ctx.filter = "none";
   }
   if (!spriteDrawn) {
     ctx.rotate(viewHeading(useVehicle ? state.vehicle.heading ?? state.player.heading ?? 0 : heading));
@@ -1131,14 +1135,16 @@ function drawEffects(ctx, project, state, visible) {
     ctx.globalAlpha = alpha;
 
     if (effect.type === "tracer") {
-      ctx.strokeStyle = COLORS.tracer;
-      ctx.lineWidth = 2.5;
+      // Carreau d'arbalète : trait fin et pâle, sans éclair de bouche.
+      const bolt = effect.weapon === "crossbow";
+      ctx.strokeStyle = bolt ? "#d9e4ee" : COLORS.tracer;
+      ctx.lineWidth = bolt ? 1.4 : effect.weapon === "rifle" ? 3.2 : 2.5;
       ctx.beginPath();
       ctx.moveTo(from.x, from.y);
       ctx.lineTo(to.x, to.y);
       ctx.stroke();
       const angle = Math.atan2(to.y - from.y, to.x - from.x);
-      if (progress < .45) {
+      if (progress < .45 && !bolt) {
         drawFxSprite(ctx, FX_ART.muzzle, from.x + Math.cos(angle) * 14, from.y + Math.sin(angle) * 14, 22 * (1 - progress), angle + Math.PI / 2, 1 - progress * 2);
       }
       drawFxSprite(ctx, FX_ART.spark, to.x, to.y, 10 + progress * 10, angle, 1 - progress);

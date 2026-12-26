@@ -30,6 +30,10 @@ export class SoundManager {
       const recipes = {
         shot: [150, 55, 0.07, "square", 0.45],
         turret: [220, 85, 0.055, "square", 0.3],
+        smg: [190, 90, 0.04, "square", 0.32],
+        shotgun: [110, 30, 0.16, "sawtooth", 0.55],
+        rifle: [240, 40, 0.12, "square", 0.5],
+        crossbow: [620, 260, 0.06, "triangle", 0.16],
         melee: [95, 48, 0.11, "sawtooth", 0.36],
         hurt: [70, 36, 0.18, "sawtooth", 0.42],
         kill: [100, 28, 0.13, "triangle", 0.3],

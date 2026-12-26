@@ -604,3 +604,233 @@ export const TUTORIAL_STEPS = Object.freeze([
     body: "Récupérez trois modules de signal, recherchez le protocole d’évacuation puis survivez à la dernière horde."
   }
 ]);
+
+/**
+ * Lot 29 : arsenal du survivant. Les armes à feu partagent les bonus existants
+ * (atelier, balistique, difficulté, météo) ; ces valeurs les modulent.
+ * `unlock` est évalué par `src/arsenal.js` à partir de l'état (rien n'est stocké).
+ */
+export const DEFAULT_WEAPON_ID = "pistol";
+export const DEFAULT_MELEE_WEAPON_ID = "knife";
+export const DEFAULT_SKIN_ID = "survivor";
+export const PLAYER_FIRE_RANGE_METERS = 82;
+
+export const WEAPONS = Object.freeze({
+  pistol: Object.freeze({
+    label: "Pistolet",
+    short: "PISTOLET",
+    description: "Arme de poing fiable, toujours disponible.",
+    requirement: "Équipement de départ",
+    unlock: null,
+    damage: 34,
+    rangeFactor: 1,
+    ammo: 1,
+    cooldown: 0.42,
+    autoCooldown: 0.68,
+    noise: 1,
+    criticalBonus: 0,
+    accuracy: 0,
+    targets: 1,
+    coneDegrees: 0,
+    recoverChance: 0,
+    sound: "shot"
+  }),
+  smg: Object.freeze({
+    label: "Pistolet-mitrailleur",
+    short: "PM",
+    description: "Cadence élevée, dégâts faibles, précision moindre.",
+    requirement: "Atelier niveau 1",
+    unlock: Object.freeze({ type: "workshop", min: 1 }),
+    damage: 17,
+    rangeFactor: 0.8,
+    ammo: 1,
+    cooldown: 0.16,
+    autoCooldown: 0.24,
+    noise: 1.1,
+    criticalBonus: -0.04,
+    accuracy: -0.12,
+    targets: 1,
+    coneDegrees: 0,
+    recoverChance: 0,
+    sound: "smg"
+  }),
+  shotgun: Object.freeze({
+    label: "Fusil à pompe",
+    short: "POMPE",
+    description: "Courte portée : touche jusqu'à 3 infectés dans un cône. 2 munitions, très bruyant.",
+    requirement: "Atelier niveau 2",
+    unlock: Object.freeze({ type: "workshop", min: 2 }),
+    damage: 30,
+    rangeFactor: 0.6,
+    ammo: 2,
+    cooldown: 0.95,
+    autoCooldown: 1.2,
+    noise: 1.8,
+    criticalBonus: 0,
+    accuracy: 0.1,
+    targets: 3,
+    coneDegrees: 35,
+    recoverChance: 0,
+    sound: "shotgun"
+  }),
+  rifle: Object.freeze({
+    label: "Carabine",
+    short: "CARABINE",
+    description: "Longue portée, gros dégâts et critiques fréquents, cadence lente.",
+    requirement: "Recherche Balistique de terrain",
+    unlock: Object.freeze({ type: "research", id: "ballistics" }),
+    damage: 62,
+    rangeFactor: 1.5,
+    ammo: 1,
+    cooldown: 1.1,
+    autoCooldown: 1.4,
+    noise: 1.3,
+    criticalBonus: 0.15,
+    accuracy: 0.05,
+    targets: 1,
+    coneDegrees: 0,
+    recoverChance: 0,
+    sound: "rifle"
+  }),
+  crossbow: Object.freeze({
+    label: "Arbalète",
+    short: "ARBALÈTE",
+    description: "Presque silencieuse ; 40 % de chances de récupérer le carreau.",
+    requirement: "Détruire 1 nid",
+    unlock: Object.freeze({ type: "stat", stat: "nestsCleared", min: 1 }),
+    damage: 40,
+    rangeFactor: 0.9,
+    ammo: 1,
+    cooldown: 0.8,
+    autoCooldown: 1.05,
+    noise: 0.12,
+    criticalBonus: 0.03,
+    accuracy: 0,
+    targets: 1,
+    coneDegrees: 0,
+    recoverChance: 0.4,
+    sound: "crossbow"
+  })
+});
+
+export const MELEE_WEAPONS = Object.freeze({
+  knife: Object.freeze({
+    label: "Couteau de combat",
+    short: "COUTEAU",
+    description: "Lame courte et rapide.",
+    requirement: "Équipement de départ",
+    unlock: null,
+    damage: 31,
+    stamina: 9,
+    cooldown: 0.72,
+    noise: 4
+  }),
+  machete: Object.freeze({
+    label: "Machette",
+    short: "MACHETTE",
+    description: "Coups dévastateurs, un peu plus fatigants.",
+    requirement: "Éliminer 15 infectés",
+    unlock: Object.freeze({ type: "stat", stat: "kills", min: 15 }),
+    damage: 46,
+    stamina: 12,
+    cooldown: 0.8,
+    noise: 5
+  })
+});
+
+/**
+ * Skins du survivant. `tint` [r, g, b, force], `emissive` lueur additive HDR,
+ * `filter` équivalent approximatif pour le canvas 2D.
+ */
+export const SKINS = Object.freeze({
+  survivor: Object.freeze({
+    label: "Survivant",
+    description: "La tenue de terrain d'origine.",
+    requirement: "Tenue de départ",
+    unlock: null,
+    tint: Object.freeze([0, 0, 0, 0]),
+    emissive: Object.freeze([0, 0, 0]),
+    filter: "none",
+    swatch: "#8a9a6a"
+  }),
+  shadow: Object.freeze({
+    label: "Ombre",
+    description: "Tenue tactique sombre pour les opérations nocturnes.",
+    requirement: "Éliminer 50 infectés",
+    unlock: Object.freeze({ type: "stat", stat: "kills", min: 50 }),
+    tint: Object.freeze([0.12, 0.13, 0.16, 0.6]),
+    emissive: Object.freeze([0, 0, 0]),
+    filter: "brightness(0.55) saturate(0.4) contrast(1.15)",
+    swatch: "#25272d"
+  }),
+  hazmat: Object.freeze({
+    label: "Hazmat",
+    description: "Combinaison étanche jaune de décontamination.",
+    requirement: "Recherche Virologie appliquée",
+    unlock: Object.freeze({ type: "research", id: "virology" }),
+    tint: Object.freeze([1, 0.86, 0.12, 0.55]),
+    emissive: Object.freeze([0, 0, 0]),
+    filter: "sepia(1) saturate(3) hue-rotate(5deg) brightness(1.1)",
+    swatch: "#f2d21c"
+  }),
+  camo: Object.freeze({
+    label: "Camouflage",
+    description: "Treillis vert des patrouilles longues.",
+    requirement: "Parcourir 5 km",
+    unlock: Object.freeze({ type: "stat", stat: "distanceTravelled", min: 5000 }),
+    tint: Object.freeze([0.3, 0.48, 0.2, 0.5]),
+    emissive: Object.freeze([0, 0, 0]),
+    filter: "sepia(0.6) hue-rotate(50deg) saturate(1.6) brightness(0.9)",
+    swatch: "#4d7a33"
+  }),
+  neon: Object.freeze({
+    label: "Néon",
+    description: "Bandes réfléchissantes lumineuses, visibles de loin.",
+    requirement: "Détruire 2 nids",
+    unlock: Object.freeze({ type: "stat", stat: "nestsCleared", min: 2 }),
+    tint: Object.freeze([0.2, 1, 0.85, 0.5]),
+    emissive: Object.freeze([0.25, 1.4, 1.1]),
+    filter: "hue-rotate(140deg) saturate(2.2) brightness(1.25) drop-shadow(0 0 5px rgba(60,255,220,.85))",
+    swatch: "#3cffdc"
+  }),
+  ash: Object.freeze({
+    label: "Cendre",
+    description: "Tenue brûlée récupérée après la chute d'un alpha.",
+    requirement: "Éliminer un alpha",
+    unlock: Object.freeze({ type: "stat", stat: "bossKills", min: 1 }),
+    tint: Object.freeze([0.35, 0.3, 0.28, 0.55]),
+    emissive: Object.freeze([0.18, 0.05, 0]),
+    filter: "grayscale(0.85) brightness(0.7) contrast(1.2) sepia(0.25)",
+    swatch: "#5a4d47"
+  }),
+  medic: Object.freeze({
+    label: "Médecin",
+    description: "Blouse blanche et brassard rouge de l'infirmerie.",
+    requirement: "Infirmerie niveau 2",
+    unlock: Object.freeze({ type: "structure", id: "infirmary", min: 2 }),
+    tint: Object.freeze([0.96, 0.92, 0.9, 0.5]),
+    emissive: Object.freeze([0, 0, 0]),
+    filter: "grayscale(0.7) brightness(1.35) contrast(0.95)",
+    swatch: "#efe7e2"
+  }),
+  frost: Object.freeze({
+    label: "Sang-froid",
+    description: "Tenue bleu glacé des vétérans.",
+    requirement: "Atteindre le jour 5",
+    unlock: Object.freeze({ type: "day", min: 5 }),
+    tint: Object.freeze([0.45, 0.7, 1, 0.5]),
+    emissive: Object.freeze([0.02, 0.08, 0.16]),
+    filter: "sepia(0.5) hue-rotate(170deg) saturate(1.8) brightness(1.05)",
+    swatch: "#6fb3ff"
+  }),
+  gold: Object.freeze({
+    label: "Or",
+    description: "Armure dorée réservée à ceux qui ont lancé l'évacuation.",
+    requirement: "Appeler l'évacuation",
+    unlock: Object.freeze({ type: "campaign" }),
+    tint: Object.freeze([1, 0.78, 0.25, 0.6]),
+    emissive: Object.freeze([0.9, 0.6, 0.12]),
+    filter: "sepia(1) saturate(2.6) hue-rotate(-12deg) brightness(1.2) drop-shadow(0 0 5px rgba(255,200,70,.8))",
+    swatch: "#ffc846"
+  })
+});

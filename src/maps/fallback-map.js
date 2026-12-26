@@ -499,6 +499,22 @@ export class FallbackMapAdapter {
       .filter((decor) => !this.isWater(latLngFromLocalMeters(origin, decor.x, decor.y)));
   }
 
+  /**
+   * Altitude de l'eau visible (m) : la plus basse des altitudes relevées sur
+   * une grille 7×7 du sol, aux points qui sont dans l'eau ; null sans eau.
+   * À appeler dans la vue du sol (withGroundView).
+   */
+  waterLevel(width, height, reference) {
+    let level = Infinity;
+    for (let i = 0; i < 7; i += 1) {
+      for (let j = 0; j < 7; j += 1) {
+        const position = this.unproject(((i + 0.5) / 7) * width, ((j + 0.5) / 7) * height);
+        if (this.isWater(position)) level = Math.min(level, this.elevationAt(position) ?? reference);
+      }
+    }
+    return Number.isFinite(level) ? level : null;
+  }
+
   /** Point dans l'eau ? Le terrain de secours n'a pas d'eau repérée. */
   isWater(_position) {
     return false;
@@ -603,6 +619,7 @@ export class FallbackMapAdapter {
         toWorld,
         cameraWorld: [o.x, o.y, 2],
         forward: [-c, -d],
+        waterLevel: this.waterLevel(width, height, reference),
         terrainGrid: () => this.withGroundView(() => terrainGrid(width, height, (gx, gy) => heightAt(this.unproject(gx, gy)), light))
       };
     });
@@ -753,6 +770,9 @@ export class FallbackMapAdapter {
       water: this.waterCanvas && this.waterVersion ? { mask: this.waterCanvas, key: this.waterVersion } : null,
       // Ciel reflété par l'eau et les vitres, houle et pluie.
       skyLook: waterLook(atmosphere),
+      // Plan des reflets (altitude de l'eau visible) ; exposition un peu relevée la nuit (œil adapté).
+      waterLevel: scene.waterLevel,
+      exposure: 1.3 + darkness * 0.4,
       // Carte d'ombre centrée sur le survivant (repère des volumes, pas de 40 m).
       ...this.shadowFrame(meshOrigin, reference, sun),
       figures: [...billboards, ...scene.decor],

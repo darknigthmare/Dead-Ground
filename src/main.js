@@ -68,6 +68,8 @@ const ui = new GameUI(appRoot, {
   cancelActivity: () => engine?.cancelActivity(),
   buildStructure: (id) => engine?.buildStructure(id),
   craftItem: (id) => engine?.craftItem(id),
+  equip: (kind, id) => engine?.equip(kind, id),
+  cycleWeapon: () => engine?.cycleWeapon(),
   researchTech: (id) => engine?.researchTech(id),
   assignSurvivorRole: (survivorId, roleId) => engine?.assignSurvivorRole(survivorId, roleId),
   claimOutpost: (poiId) => engine?.claimOutpost(poiId),
@@ -467,6 +469,8 @@ function installKeyboardControls() {
       engine.toggleAutoFire();
     } else if (key === "r") {
       engine.returnToBase();
+    } else if (key === "x" && !event.repeat) {
+      engine.cycleWeapon();
     } else if (event.code === "Escape" && !event.repeat) {
       engine.togglePause();
     } else if ((event.code === "ShiftLeft" || event.code === "ShiftRight") && !event.repeat) {

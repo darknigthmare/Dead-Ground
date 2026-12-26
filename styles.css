@@ -3203,3 +3203,28 @@ button:disabled {
 .map-surface.is-tilted.is-draped {
   opacity: 0;
 }
+
+/* Lot 29 : arsenal (armes et tenues du survivant). */
+.arsenal-card.equipped {
+  border-color: rgba(201, 244, 107, .5);
+  background: rgba(46, 72, 24, .32);
+}
+
+.arsenal-card.equipped button {
+  background: rgba(201, 244, 107, .26);
+  color: var(--text);
+}
+
+.recipe-card > .arsenal-swatch {
+  background:
+    radial-gradient(circle at 35% 30%, rgba(255, 255, 255, .45), transparent 45%),
+    var(--swatch, #8a9a6a);
+}
+
+.recipe-card.locked > .arsenal-swatch {
+  filter: grayscale(.8) brightness(.7);
+}
+
+.arsenal-list {
+  margin-bottom: 18px;
+}
