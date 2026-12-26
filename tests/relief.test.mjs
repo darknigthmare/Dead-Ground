@@ -138,3 +138,25 @@ test("toits : pignons des maisons, acrotère et équipements des terrasses, rien
   const part = { id: -1, footprint: rect(6, 2), center: { x: 3, y: 1 }, height: 2.6, base: 0, tone: -2 };
   assert.equal(buildingMesh([part], () => 0).length, buildingMesh([part], () => 0, { detail: false }).length);
 });
+
+test("rendu HDR : courbe ACES, miroir de l'eau, brume selon la météo, soleil à l'écran", async () => {
+  const { acesFilm, mirrorMatrix, transformPoint, volumeParams, sunScreen } = await import("../src/immersive-gl.js");
+  assert.equal(acesFilm(0), 0);
+  assert.ok(acesFilm(0.18) > 0.18 && acesFilm(0.18) < 0.3, "gris moyen légèrement relevé");
+  assert.ok(acesFilm(8) > 0.95 && acesFilm(8) <= 1, "les hautes lumières s'écrasent sans couper");
+  for (let x = 0; x < 4; x += 0.25) assert.ok(acesFilm(x + 0.25) >= acesFilm(x), "croissante");
+  const mirrored = transformPoint(mirrorMatrix(2), [5, -3, 10]);
+  assert.deepEqual(mirrored, [5, -3, -6], "symétrique par rapport au plan z = 2");
+  const rig = { sun: [1, 0.9, 0.8] };
+  const clear = volumeParams({ fog: 0, haze: 1 }, rig);
+  const fog = volumeParams({ fog: 1, haze: 3 }, rig);
+  assert.ok(fog.density > clear.density * 3);
+  assert.ok(fog.scatter[0] > clear.scatter[0]);
+  assert.deepEqual(volumeParams(null, rig), { density: 0, scatter: [0, 0, 0] });
+  // Caméra identité : un soleil droit devant (+z, w = 1) tombe au centre de l'écran.
+  const cam = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+  assert.equal(sunScreen(cam, [0, 0, 0], [0, 0, -1]), null, "soleil couché");
+  const persp = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0]);
+  const sun = sunScreen(persp, [0, 0, 0], [0, 0, 1]);
+  assert.ok(sun && Math.abs(sun[0] - 0.5) < 1e-6 && Math.abs(sun[1] - 0.5) < 1e-6 && sun[2] > 0);
+});
